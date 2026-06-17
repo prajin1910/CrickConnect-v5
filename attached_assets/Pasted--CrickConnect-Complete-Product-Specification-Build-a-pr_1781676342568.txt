@@ -1,0 +1,542 @@
+# CrickConnect - Complete Product Specification
+
+Build a production-quality full-stack web application called **CrickConnect**.
+
+CrickConnect is a cricket networking and match management platform that helps local cricket players discover players, join teams, create matches, challenge other teams, manage player availability, perform live scoring, and maintain player statistics.
+
+The application should be built using the MERN stack.
+
+## Tech Stack
+
+Frontend:
+
+* React
+* Vite
+* TypeScript
+* TailwindCSS
+* Shadcn UI
+* React Router
+* Zustand
+* Axios
+
+Backend:
+
+* Node.js
+* Express.js
+* MongoDB (local development)
+* Mongoose
+* JWT Authentication
+* Nodemailer
+* Socket.IO
+
+Project Structure:
+
+* client/
+* server/
+
+Use clean architecture and modular code organization.
+
+---
+
+# Authentication Module
+
+Implement:
+
+* Register
+* Login
+* Logout
+* Email Verification
+* Forgot Password
+* Reset Password
+
+Registration fields:
+
+* username
+* email
+* password
+
+Password must be hashed using bcrypt.
+
+Email verification must use a 6-digit OTP.
+
+User cannot access protected routes until email is verified.
+
+JWT authentication should be implemented using access tokens.
+
+Protected APIs should use middleware authentication.
+
+---
+
+# User Profile Module
+
+Every user has a public cricket profile.
+
+Fields:
+
+Basic Information:
+
+* username
+* profile image
+* bio
+* city
+* area
+
+Cricket Information:
+
+* role
+
+  * batsman
+  * bowler
+  * all-rounder
+  * wicketkeeper
+
+* batting style
+
+  * right hand
+  * left hand
+
+* bowling style
+
+  * fast
+  * medium
+  * spin
+  * off spin
+  * leg spin
+
+Skill Level:
+
+* beginner
+* intermediate
+* advanced
+* professional
+
+Availability Status:
+
+* available
+* busy
+* looking for match
+
+Profile Visibility:
+
+* public
+
+Hidden:
+
+* email
+* verification data
+* password
+
+---
+
+# Player Discovery Module
+
+Users must be able to search players.
+
+Search filters:
+
+* username
+* city
+* area
+* role
+* batting style
+* bowling style
+* skill level
+* availability status
+
+Implement pagination.
+
+Implement sorting.
+
+Implement search by keyword.
+
+---
+
+# Team Management Module
+
+Users can create unlimited teams.
+
+Team fields:
+
+* team name
+* team logo
+* description
+* city
+* area
+
+Each team contains:
+
+* captain
+* members
+
+Team Features:
+
+* create team
+* update team
+* delete team
+* join request
+* leave team
+* remove player
+* transfer captaincy
+
+Team Requests:
+
+Player sends request.
+
+Captain can:
+
+* accept
+* reject
+
+Unlimited members allowed.
+
+A user may belong to multiple teams.
+
+---
+
+# Need Players Board
+
+Implement a special module called Need Players.
+
+A captain can create a requirement.
+
+Fields:
+
+* title
+* number of players needed
+* date
+* time
+* city
+* area
+* overs
+* description
+
+Players can:
+
+* apply
+
+Captain can:
+
+* accept
+* reject
+
+This module should be prominently displayed on dashboard.
+
+---
+
+# Match Module
+
+Users can create matches.
+
+Fields:
+
+* team A
+* team B
+* ground name
+* area
+* city
+* date
+* start time
+* estimated end time
+* custom overs
+* ball type
+* match description
+
+Status:
+
+* upcoming
+* live
+* completed
+* cancelled
+
+Match Challenge Flow:
+
+Team A creates challenge.
+
+Team B receives challenge.
+
+Team B:
+
+* accept
+* reject
+
+If accepted:
+
+Match is created.
+
+---
+
+# Conflict Detection Module
+
+A player cannot participate in overlapping matches.
+
+Example:
+
+Match A:
+10:00 AM - 12:00 PM
+
+Match B:
+11:00 AM - 01:00 PM
+
+Same player:
+
+Not allowed.
+
+Validate conflicts in backend before accepting participation.
+
+This validation must be strict.
+
+---
+
+# Notification Module
+
+Create notification system.
+
+Events:
+
+* team request
+* request accepted
+* request rejected
+* match challenge
+* match accepted
+* match rejected
+* need player application
+* application accepted
+* application rejected
+* email verification
+
+Notification fields:
+
+* title
+* message
+* createdAt
+* read status
+
+---
+
+# Live Scoring Module
+
+Use Socket.IO.
+
+Roles:
+
+* captain
+* assigned scorer
+* temporary scorer
+
+Temporary Scorer Flow:
+
+Captain assigns scorer.
+
+Scorer generates 6-digit code.
+
+Another user enters code.
+
+Access granted to score match.
+
+Scoring Features:
+
+* toss
+* batting team
+* bowling team
+* innings management
+
+Ball-by-ball scoring:
+
+* 0
+* 1
+* 2
+* 3
+* 4
+* 6
+* wicket
+* no ball
+* wide
+* bye
+* leg bye
+
+Track:
+
+* current batsmen
+* current bowler
+
+Auto rotate strike.
+
+Auto update scoreboard.
+
+Real-time updates for all connected users.
+
+---
+
+# Statistics Engine
+
+Automatically calculate statistics after every match.
+
+Batting Stats:
+
+* matches played
+* innings
+* runs
+* balls
+* fours
+* sixes
+* highest score
+* strike rate
+* average
+
+Bowling Stats:
+
+* overs
+* maidens
+* wickets
+* runs conceded
+* economy
+
+Overall:
+
+* matches played
+* wins
+* losses
+* win percentage
+
+---
+
+# Leaderboards
+
+Generate:
+
+Top Batsmen:
+
+* runs
+* average
+* strike rate
+
+Top Bowlers:
+
+* wickets
+* economy
+
+Top All Rounders:
+
+* combined score
+
+Support:
+
+* city filter
+* area filter
+
+---
+
+# Dashboard
+
+Dashboard should include:
+
+* profile summary
+* recent matches
+* upcoming matches
+* team requests
+* match requests
+* need players board
+* notifications
+* leaderboard preview
+
+Modern card-based layout.
+
+---
+
+# UI Requirements
+
+Design should feel modern and premium.
+
+Use:
+
+* dark mode
+* light mode
+* responsive design
+* mobile first
+
+Use:
+
+* gradients
+* glassmorphism where appropriate
+* smooth animations
+
+Create reusable components.
+
+---
+
+# Backend Requirements
+
+Implement:
+
+* controllers
+* routes
+* services
+* middlewares
+* validations
+
+Use:
+
+* express-validator or zod
+
+Create:
+
+* centralized error handling
+* API response wrapper
+* logging middleware
+
+---
+
+# Database Design
+
+Create complete Mongoose schemas for:
+
+* User
+* OTPVerification
+* Profile
+* Team
+* TeamMember
+* TeamRequest
+* NeedPlayerPost
+* NeedPlayerApplication
+* Match
+* MatchParticipant
+* MatchRequest
+* Notification
+* Innings
+* BallEvent
+* BattingStats
+* BowlingStats
+* PlayerCareerStats
+
+Use proper indexing.
+
+---
+
+# API Documentation
+
+Generate all REST APIs.
+
+Include:
+
+* endpoint
+* method
+* request payload
+* response payload
+
+Use REST conventions.
+
+---
+
+# Code Quality
+
+Requirements:
+
+* TypeScript everywhere possible
+* clean folder structure
+* reusable components
+* proper validation
+* no duplicated code
+* scalable architecture
+* production-ready patterns
+
+Generate complete source code module-by-module rather than stubs.

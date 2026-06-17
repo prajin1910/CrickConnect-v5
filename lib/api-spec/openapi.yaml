@@ -1,22 +1,37 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: CrickConnect API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: users
+    description: User profiles and player discovery
+  - name: teams
+    description: Team management
+  - name: needPlayers
+    description: Need players board
+  - name: matches
+    description: Match management
+  - name: notifications
+    description: Notifications
+  - name: stats
+    description: Player statistics
+  - name: leaderboards
+    description: Leaderboards
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +39,1980 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── AUTH ───────────────────────────────────────────────────────────────────
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Unauthorized
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/verify-email:
+    post:
+      operationId: verifyEmail
+      tags: [auth]
+      summary: Verify email with OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailInput"
+      responses:
+        "200":
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/resend-otp:
+    post:
+      operationId: resendOtp
+      tags: [auth]
+      summary: Resend verification OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendOtpInput"
+      responses:
+        "200":
+          description: OTP sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags: [auth]
+      summary: Send password reset email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordInput"
+      responses:
+        "200":
+          description: Reset email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: Reset password with token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordInput"
+      responses:
+        "200":
+          description: Password reset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  # ─── USERS / PLAYER DISCOVERY ───────────────────────────────────────────────
+  /users:
+    get:
+      operationId: listPlayers
+      tags: [users]
+      summary: List and search players
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: area
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: battingStyle
+          in: query
+          schema:
+            type: string
+        - name: bowlingStyle
+          in: query
+          schema:
+            type: string
+        - name: skillLevel
+          in: query
+          schema:
+            type: string
+        - name: availabilityStatus
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of players
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerListResponse"
+
+  /users/{userId}:
+    get:
+      operationId: getPlayer
+      tags: [users]
+      summary: Get a player's public profile
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Player profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/profile:
+    patch:
+      operationId: updateProfile
+      tags: [users]
+      summary: Update current user's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  # ─── TEAMS ──────────────────────────────────────────────────────────────────
+  /teams:
+    get:
+      operationId: listTeams
+      tags: [teams]
+      summary: List teams
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of teams
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamListResponse"
+
+    post:
+      operationId: createTeam
+      tags: [teams]
+      summary: Create a new team
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamInput"
+      responses:
+        "201":
+          description: Team created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+
+  /teams/{teamId}:
+    get:
+      operationId: getTeam
+      tags: [teams]
+      summary: Get team details
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamDetail"
+
+    patch:
+      operationId: updateTeam
+      tags: [teams]
+      summary: Update team (captain only)
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamUpdate"
+      responses:
+        "200":
+          description: Updated team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+
+    delete:
+      operationId: deleteTeam
+      tags: [teams]
+      summary: Delete team (captain only)
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /teams/{teamId}/join-request:
+    post:
+      operationId: sendJoinRequest
+      tags: [teams]
+      summary: Send join request to a team
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Request sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /teams/{teamId}/leave:
+    post:
+      operationId: leaveTeam
+      tags: [teams]
+      summary: Leave a team
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Left team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /teams/{teamId}/remove-member:
+    post:
+      operationId: removeMember
+      tags: [teams]
+      summary: Remove a member (captain only)
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberActionInput"
+      responses:
+        "200":
+          description: Member removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /teams/{teamId}/transfer-captaincy:
+    post:
+      operationId: transferCaptaincy
+      tags: [teams]
+      summary: Transfer captaincy to another member
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberActionInput"
+      responses:
+        "200":
+          description: Captaincy transferred
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /teams/{teamId}/requests:
+    get:
+      operationId: listTeamRequests
+      tags: [teams]
+      summary: List pending join requests (captain only)
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Join requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamRequest"
+
+  /teams/{teamId}/requests/{requestId}/accept:
+    post:
+      operationId: acceptTeamRequest
+      tags: [teams]
+      summary: Accept a join request
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /teams/{teamId}/requests/{requestId}/reject:
+    post:
+      operationId: rejectTeamRequest
+      tags: [teams]
+      summary: Reject a join request
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /teams/my-teams:
+    get:
+      operationId: getMyTeams
+      tags: [teams]
+      summary: Get teams the current user belongs to
+      responses:
+        "200":
+          description: My teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Team"
+
+  # ─── NEED PLAYERS ────────────────────────────────────────────────────────────
+  /need-players:
+    get:
+      operationId: listNeedPlayerPosts
+      tags: [needPlayers]
+      summary: List need-players posts
+      parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: area
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Posts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NeedPlayerListResponse"
+
+    post:
+      operationId: createNeedPlayerPost
+      tags: [needPlayers]
+      summary: Create a need-players post (captain only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedPlayerInput"
+      responses:
+        "201":
+          description: Post created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NeedPlayerPost"
+
+  /need-players/{postId}:
+    get:
+      operationId: getNeedPlayerPost
+      tags: [needPlayers]
+      summary: Get a single need-players post
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NeedPlayerPost"
+
+    delete:
+      operationId: deleteNeedPlayerPost
+      tags: [needPlayers]
+      summary: Delete a post (captain only)
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /need-players/{postId}/apply:
+    post:
+      operationId: applyForNeedPlayer
+      tags: [needPlayers]
+      summary: Apply to a need-players post
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /need-players/{postId}/applications:
+    get:
+      operationId: listNeedPlayerApplications
+      tags: [needPlayers]
+      summary: List applications for a post (captain only)
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NeedPlayerApplication"
+
+  /need-players/{postId}/applications/{applicationId}/accept:
+    post:
+      operationId: acceptNeedPlayerApplication
+      tags: [needPlayers]
+      summary: Accept an application
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: applicationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /need-players/{postId}/applications/{applicationId}/reject:
+    post:
+      operationId: rejectNeedPlayerApplication
+      tags: [needPlayers]
+      summary: Reject an application
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: applicationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # ─── MATCHES ─────────────────────────────────────────────────────────────────
+  /matches:
+    get:
+      operationId: listMatches
+      tags: [matches]
+      summary: List matches
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: teamId
+          in: query
+          schema:
+            type: integer
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchListResponse"
+
+    post:
+      operationId: createMatchChallenge
+      tags: [matches]
+      summary: Create a match challenge (team A challenges team B)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchChallengeInput"
+      responses:
+        "201":
+          description: Challenge sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+
+  /matches/{matchId}:
+    get:
+      operationId: getMatch
+      tags: [matches]
+      summary: Get match details
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchDetail"
+
+    patch:
+      operationId: updateMatch
+      tags: [matches]
+      summary: Update match details
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchUpdate"
+      responses:
+        "200":
+          description: Updated match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+
+  /matches/{matchId}/accept:
+    post:
+      operationId: acceptMatchChallenge
+      tags: [matches]
+      summary: Accept a match challenge (team B)
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Challenge accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /matches/{matchId}/reject:
+    post:
+      operationId: rejectMatchChallenge
+      tags: [matches]
+      summary: Reject a match challenge (team B)
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Challenge rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /matches/{matchId}/cancel:
+    post:
+      operationId: cancelMatch
+      tags: [matches]
+      summary: Cancel a match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Match cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /matches/upcoming:
+    get:
+      operationId: getUpcomingMatches
+      tags: [matches]
+      summary: Get upcoming matches for current user
+      responses:
+        "200":
+          description: Upcoming matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Match"
+
+  /matches/recent:
+    get:
+      operationId: getRecentMatches
+      tags: [matches]
+      summary: Get recent matches for current user
+      responses:
+        "200":
+          description: Recent matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Match"
+
+  /matches/{matchId}/scorer-code:
+    post:
+      operationId: generateScorerCode
+      tags: [matches]
+      summary: Generate a 6-digit scorer access code
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Code generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScorerCodeResponse"
+
+  /matches/join-scorer:
+    post:
+      operationId: joinAsScorer
+      tags: [matches]
+      summary: Join as scorer using a 6-digit code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinScorerInput"
+      responses:
+        "200":
+          description: Joined as scorer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # ─── NOTIFICATIONS ────────────────────────────────────────────────────────────
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List notifications for current user
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+
+  /notifications/mark-all-read:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: Marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /notifications/{notificationId}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a notification as read
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /notifications/unread-count:
+    get:
+      operationId: getUnreadNotificationCount
+      tags: [notifications]
+      summary: Get unread notification count
+      responses:
+        "200":
+          description: Count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCountResponse"
+
+  # ─── STATS ───────────────────────────────────────────────────────────────────
+  /stats/players/{userId}:
+    get:
+      operationId: getPlayerStats
+      tags: [stats]
+      summary: Get full stats for a player
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Player stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerStats"
+
+  /stats/me:
+    get:
+      operationId: getMyStats
+      tags: [stats]
+      summary: Get stats for current user
+      responses:
+        "200":
+          description: My stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerStats"
+
+  # ─── LEADERBOARDS ────────────────────────────────────────────────────────────
+  /leaderboards/batsmen:
+    get:
+      operationId: getBatsmenLeaderboard
+      tags: [leaderboards]
+      summary: Top batsmen leaderboard
+      parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: area
+          in: query
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [runs, average, strikeRate]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Top batsmen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BatsmanLeaderboardEntry"
+
+  /leaderboards/bowlers:
+    get:
+      operationId: getBowlersLeaderboard
+      tags: [leaderboards]
+      summary: Top bowlers leaderboard
+      parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: area
+          in: query
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [wickets, economy]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Top bowlers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BowlerLeaderboardEntry"
+
+  /leaderboards/allrounders:
+    get:
+      operationId: getAllRoundersLeaderboard
+      tags: [leaderboards]
+      summary: Top all-rounders leaderboard
+      parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: area
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Top all-rounders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AllRounderLeaderboardEntry"
+
+  # ─── DASHBOARD SUMMARY ───────────────────────────────────────────────────────
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [users]
+      summary: Get dashboard summary for current user
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    # ─── AUTH SCHEMAS ─────────────────────────────────────────────────────────
+    RegisterInput:
+      type: object
+      required: [username, email, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    VerifyEmailInput:
+      type: object
+      required: [email, otp]
+      properties:
+        email:
+          type: string
+          format: email
+        otp:
+          type: string
+          minLength: 6
+          maxLength: 6
+
+    ResendOtpInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    ForgotPasswordInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    ResetPasswordInput:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+          minLength: 6
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, username, email, isVerified, createdAt]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        isVerified:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        profile:
+          $ref: "#/components/schemas/UserProfile"
+
+    # ─── PROFILE ─────────────────────────────────────────────────────────────
+    UserProfile:
+      type: object
+      required: [id, userId, username]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        username:
+          type: string
+        bio:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        area:
+          type: ["string", "null"]
+        profileImage:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+          enum: [batsman, bowler, all-rounder, wicketkeeper, null]
+        battingStyle:
+          type: ["string", "null"]
+          enum: [right-hand, left-hand, null]
+        bowlingStyle:
+          type: ["string", "null"]
+          enum: [fast, medium, spin, off-spin, leg-spin, null]
+        skillLevel:
+          type: ["string", "null"]
+          enum: [beginner, intermediate, advanced, professional, null]
+        availabilityStatus:
+          type: string
+          enum: [available, busy, looking-for-match]
+          default: available
+        battingStats:
+          $ref: "#/components/schemas/BattingStats"
+        bowlingStats:
+          $ref: "#/components/schemas/BowlingStats"
+        careerStats:
+          $ref: "#/components/schemas/CareerStats"
+
+    ProfileUpdate:
+      type: object
+      properties:
+        bio:
+          type: string
+        city:
+          type: string
+        area:
+          type: string
+        profileImage:
+          type: string
+        role:
+          type: string
+        battingStyle:
+          type: string
+        bowlingStyle:
+          type: string
+        skillLevel:
+          type: string
+        availabilityStatus:
+          type: string
+
+    PlayerListResponse:
+      type: object
+      required: [players, total, page, limit]
+      properties:
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserProfile"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    # ─── TEAMS ───────────────────────────────────────────────────────────────
+    TeamInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        logo:
+          type: string
+        description:
+          type: string
+        city:
+          type: string
+        area:
+          type: string
+
+    TeamUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        logo:
+          type: string
+        description:
+          type: string
+        city:
+          type: string
+        area:
+          type: string
+
+    Team:
+      type: object
+      required: [id, name, captainId, memberCount, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        logo:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        area:
+          type: ["string", "null"]
+        captainId:
+          type: integer
+        captainName:
+          type: ["string", "null"]
+        memberCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    TeamDetail:
+      type: object
+      required: [id, name, captainId, members, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        logo:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        area:
+          type: ["string", "null"]
+        captainId:
+          type: integer
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamMember"
+        createdAt:
+          type: string
+          format: date-time
+
+    TeamMember:
+      type: object
+      required: [userId, username, role]
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+        profileImage:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+        isCaptain:
+          type: boolean
+        joinedAt:
+          type: string
+          format: date-time
+
+    TeamRequest:
+      type: object
+      required: [id, teamId, userId, status, createdAt]
+      properties:
+        id:
+          type: integer
+        teamId:
+          type: integer
+        userId:
+          type: integer
+        username:
+          type: string
+        profileImage:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        createdAt:
+          type: string
+          format: date-time
+
+    TeamListResponse:
+      type: object
+      required: [teams, total, page, limit]
+      properties:
+        teams:
+          type: array
+          items:
+            $ref: "#/components/schemas/Team"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    MemberActionInput:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: integer
+
+    # ─── NEED PLAYERS ─────────────────────────────────────────────────────────
+    NeedPlayerInput:
+      type: object
+      required: [title, playersNeeded, date, time, teamId]
+      properties:
+        title:
+          type: string
+        playersNeeded:
+          type: integer
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+        city:
+          type: string
+        area:
+          type: string
+        overs:
+          type: integer
+        description:
+          type: string
+        teamId:
+          type: integer
+
+    NeedPlayerPost:
+      type: object
+      required: [id, title, playersNeeded, date, time, teamId, captainId, status, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        playersNeeded:
+          type: integer
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+        city:
+          type: ["string", "null"]
+        area:
+          type: ["string", "null"]
+        overs:
+          type: ["integer", "null"]
+        description:
+          type: ["string", "null"]
+        teamId:
+          type: integer
+        teamName:
+          type: ["string", "null"]
+        captainId:
+          type: integer
+        captainName:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [open, closed]
+        applicantsCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    NeedPlayerApplication:
+      type: object
+      required: [id, postId, userId, status, createdAt]
+      properties:
+        id:
+          type: integer
+        postId:
+          type: integer
+        userId:
+          type: integer
+        username:
+          type: string
+        profileImage:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+        skillLevel:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        createdAt:
+          type: string
+          format: date-time
+
+    NeedPlayerListResponse:
+      type: object
+      required: [posts, total, page, limit]
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/NeedPlayerPost"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    # ─── MATCHES ─────────────────────────────────────────────────────────────
+    MatchChallengeInput:
+      type: object
+      required: [teamAId, teamBId, groundName, date, startTime, overs]
+      properties:
+        teamAId:
+          type: integer
+        teamBId:
+          type: integer
+        groundName:
+          type: string
+        area:
+          type: string
+        city:
+          type: string
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+        estimatedEndTime:
+          type: ["string", "null"]
+        overs:
+          type: integer
+        ballType:
+          type: string
+          enum: [leather, tennis, rubber]
+        description:
+          type: string
+
+    MatchUpdate:
+      type: object
+      properties:
+        groundName:
+          type: string
+        area:
+          type: string
+        city:
+          type: string
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+        estimatedEndTime:
+          type: ["string", "null"]
+        description:
+          type: string
+
+    Match:
+      type: object
+      required: [id, teamAId, teamBId, status, date, createdAt]
+      properties:
+        id:
+          type: integer
+        teamAId:
+          type: integer
+        teamAName:
+          type: string
+        teamALogo:
+          type: ["string", "null"]
+        teamBId:
+          type: integer
+        teamBName:
+          type: string
+        teamBLogo:
+          type: ["string", "null"]
+        groundName:
+          type: ["string", "null"]
+        area:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        date:
+          type: string
+          format: date
+        startTime:
+          type: ["string", "null"]
+        estimatedEndTime:
+          type: ["string", "null"]
+        overs:
+          type: ["integer", "null"]
+        ballType:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, upcoming, live, completed, cancelled, rejected]
+        result:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    MatchDetail:
+      type: object
+      required: [id, teamAId, teamBId, status, date, createdAt]
+      properties:
+        id:
+          type: integer
+        teamAId:
+          type: integer
+        teamAName:
+          type: string
+        teamBId:
+          type: integer
+        teamBName:
+          type: string
+        groundName:
+          type: ["string", "null"]
+        area:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        date:
+          type: string
+          format: date
+        startTime:
+          type: ["string", "null"]
+        overs:
+          type: ["integer", "null"]
+        ballType:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, upcoming, live, completed, cancelled, rejected]
+        result:
+          type: ["string", "null"]
+        innings:
+          type: array
+          items:
+            $ref: "#/components/schemas/InningsSummary"
+        createdAt:
+          type: string
+          format: date-time
+
+    InningsSummary:
+      type: object
+      required: [id, matchId, battingTeamId, inningsNumber]
+      properties:
+        id:
+          type: integer
+        matchId:
+          type: integer
+        battingTeamId:
+          type: integer
+        battingTeamName:
+          type: string
+        inningsNumber:
+          type: integer
+        totalRuns:
+          type: integer
+        totalWickets:
+          type: integer
+        totalOvers:
+          type: string
+        extras:
+          type: integer
+        isCompleted:
+          type: boolean
+
+    ScorerCodeResponse:
+      type: object
+      required: [code, matchId]
+      properties:
+        code:
+          type: string
+        matchId:
+          type: integer
+
+    JoinScorerInput:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+
+    MatchListResponse:
+      type: object
+      required: [matches, total, page, limit]
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    # ─── NOTIFICATIONS ────────────────────────────────────────────────────────
+    Notification:
+      type: object
+      required: [id, userId, title, message, isRead, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        title:
+          type: string
+        message:
+          type: string
+        type:
+          type: string
+        referenceId:
+          type: ["integer", "null"]
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationListResponse:
+      type: object
+      required: [notifications, total, page, limit]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    UnreadCountResponse:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+
+    # ─── STATS ───────────────────────────────────────────────────────────────
+    BattingStats:
+      type: object
+      properties:
+        matches:
+          type: integer
+        innings:
+          type: integer
+        runs:
+          type: integer
+        balls:
+          type: integer
+        fours:
+          type: integer
+        sixes:
+          type: integer
+        highestScore:
+          type: integer
+        strikeRate:
+          type: number
+        average:
+          type: number
+
+    BowlingStats:
+      type: object
+      properties:
+        overs:
+          type: number
+        maidens:
+          type: integer
+        wickets:
+          type: integer
+        runsConceded:
+          type: integer
+        economy:
+          type: number
+
+    CareerStats:
+      type: object
+      properties:
+        matchesPlayed:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        winPercentage:
+          type: number
+
+    PlayerStats:
+      type: object
+      required: [userId, username]
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+        profileImage:
+          type: ["string", "null"]
+        batting:
+          $ref: "#/components/schemas/BattingStats"
+        bowling:
+          $ref: "#/components/schemas/BowlingStats"
+        career:
+          $ref: "#/components/schemas/CareerStats"
+
+    # ─── LEADERBOARDS ─────────────────────────────────────────────────────────
+    BatsmanLeaderboardEntry:
+      type: object
+      required: [userId, username, runs]
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+        profileImage:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        runs:
+          type: integer
+        average:
+          type: number
+        strikeRate:
+          type: number
+        innings:
+          type: integer
+        highestScore:
+          type: integer
+
+    BowlerLeaderboardEntry:
+      type: object
+      required: [userId, username, wickets]
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+        profileImage:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        wickets:
+          type: integer
+        economy:
+          type: number
+        overs:
+          type: number
+
+    AllRounderLeaderboardEntry:
+      type: object
+      required: [userId, username, combinedScore]
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+        profileImage:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        runs:
+          type: integer
+        wickets:
+          type: integer
+        combinedScore:
+          type: number
+
+    # ─── DASHBOARD ────────────────────────────────────────────────────────────
+    DashboardSummary:
+      type: object
+      required: [upcomingMatchesCount, teamsCount, notificationsUnread, needPlayerPosts]
+      properties:
+        upcomingMatchesCount:
+          type: integer
+        teamsCount:
+          type: integer
+        notificationsUnread:
+          type: integer
+        needPlayerPosts:
+          type: array
+          items:
+            $ref: "#/components/schemas/NeedPlayerPost"
+        pendingTeamRequests:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamRequest"
+        pendingMatchChallenges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
+        recentMatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
+        topBatsmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatsmanLeaderboardEntry"
