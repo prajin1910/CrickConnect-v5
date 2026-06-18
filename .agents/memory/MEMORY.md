@@ -1,3 +1,0 @@
-- [CrickConnect API mutation signatures](crickconnect-mutations.md) — mutations take flat params directly, NOT wrapped in { params/data }
-- [CrickConnect API response shapes](crickconnect-api-shapes.md) — PlayerListResponse.players (not .users); Team.logo (not .logoUrl); /api/users lists players
-- [CrickConnect /users/me route](crickconnect-users-me.md) — must be declared BEFORE /:userId wildcard or "me" is parsed as NaN userId
