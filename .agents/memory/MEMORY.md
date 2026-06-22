@@ -1,0 +1,2 @@
+- [CrickConnect stack](crickconnect-stack.md) — React/Vite on port 5000, Express on port 3001, MongoDB 7 local; `bash start.sh` starts everything.
+- [Auth pattern](crickconnect-auth.md) — All pages use `useAuth()` from AuthContext, never `base44.auth.me()` directly in components.

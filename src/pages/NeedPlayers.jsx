@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,7 @@ import {
 } from "lucide-react";
 
 export default function NeedPlayers() {
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [posts, setPosts] = useState([]);
   const [teams, setTeams] = useState([]);
   const [teamMap, setTeamMap] = useState({});
@@ -54,10 +55,9 @@ export default function NeedPlayers() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (!user?.id) { setLoading(false); return; }
     async function load() {
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
 
         const [allPosts, allTeams] = await Promise.all([
           base44.entities.NeedPlayerPost
@@ -74,21 +74,21 @@ export default function NeedPlayers() {
         setTeams(allTeams);
 
         const capTeams = allTeams.filter(
-          (t) => t.captain_id === currentUser.id
+          (t) => t.captain_id === user.id
         );
         setCaptainTeams(capTeams);
 
         const myApps = await base44.entities.NeedPlayerApplication
-          .filter({ user_id: currentUser.id })
+          .filter({ user_id: user.id })
           .catch(() => []);
         setApplications(myApps);
-      } catch (e) {
-        setUser(null);
+      } catch {
+        // Silently handle errors
       }
       setLoading(false);
     }
     load();
-  }, []);
+  }, [user]);
 
   const handleCreate = async () => {
     if (!createForm.team_id || !createForm.title || !createForm.date) return;

@@ -8,11 +8,8 @@ const fetchApi = async (url, options = {}) => {
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
-  
+  const response = await fetch(url, { ...options, headers });
+
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const error = new Error(errorData.message || 'Request failed');
@@ -20,7 +17,7 @@ const fetchApi = async (url, options = {}) => {
     error.data = errorData;
     throw error;
   }
-  
+
   return response.json();
 };
 
@@ -35,7 +32,7 @@ export const base44 = {
       }
     },
     async me() {
-      if (!token) throw { status: 401, message: "No token" };
+      if (!token) throw Object.assign(new Error('No token'), { status: 401 });
       return fetchApi('/api/auth/me');
     },
     async loginViaEmailPassword(email, password) {
@@ -48,10 +45,10 @@ export const base44 = {
       }
       return result.user;
     },
-    async register({ email, password }) {
+    async register({ email, password, fullName }) {
       return fetchApi('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, fullName }),
       });
     },
     async verifyOtp({ email, otpCode }) {
@@ -70,17 +67,8 @@ export const base44 = {
         body: JSON.stringify({ email }),
       });
     },
-    loginWithProvider(provider, redirectUrl) {
-      window.location.href = redirectUrl || '/';
-    },
-    logout(redirectUrl) {
+    logout() {
       this.setToken(null);
-      if (redirectUrl) {
-        window.location.href = redirectUrl;
-      }
-    },
-    redirectToLogin(redirectUrl) {
-      window.location.href = '/login';
     },
     async resetPasswordRequest(email) {
       return fetchApi('/api/auth/reset-password-request', {
@@ -92,6 +80,12 @@ export const base44 = {
       return fetchApi('/api/auth/reset-password', {
         method: 'POST',
         body: JSON.stringify({ email, otp, newPassword }),
+      });
+    },
+    async updateProfile(data) {
+      return fetchApi('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify(data),
       });
     }
   },
@@ -131,18 +125,16 @@ export const base44 = {
           });
         },
         subscribe(callback) {
-          const eventSource = new EventSource(`/api/entities/${entityName}/subscribe`);
-          eventSource.onmessage = (event) => {
+          const source = new EventSource(`/api/entities/${entityName}/subscribe`);
+          source.onmessage = (event) => {
             try {
               const parsed = JSON.parse(event.data);
               callback(parsed);
             } catch (e) {
-              console.error("Error parsing subscription event", e);
+              console.error('Subscription parse error', e);
             }
           };
-          return () => {
-            eventSource.close();
-          };
+          return () => source.close();
         }
       };
     }
@@ -154,11 +146,10 @@ export const base44 = {
         formData.append('file', file);
         const response = await fetch('/api/upload', {
           method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
           body: formData,
         });
-        if (!response.ok) {
-          throw new Error('Upload failed');
-        }
+        if (!response.ok) throw new Error('Upload failed');
         return response.json();
       }
     }

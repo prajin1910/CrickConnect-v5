@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,7 @@ import {
 } from "lucide-react";
 
 export default function Profile() {
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [careerStats, setCareerStats] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -39,18 +40,16 @@ export default function Profile() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (!user?.id) { setLoading(false); return; }
     async function loadProfile() {
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
-
         const [profileData, statsData] = await Promise.all([
           base44.entities.Profile
-            .filter({ created_by_id: currentUser.id })
+            .filter({ created_by_id: user.id })
             .then((r) => r[0] || null)
             .catch(() => null),
           base44.entities.PlayerCareerStats
-            .filter({ user_id: currentUser.id })
+            .filter({ user_id: user.id })
             .then((r) => r[0] || null)
             .catch(() => null),
         ]);
@@ -58,11 +57,11 @@ export default function Profile() {
         setProfile(profileData);
         setCareerStats(statsData);
         if (profileData) {
-          setForm({ display_name: currentUser.full_name || "", username: currentUser.username || "", ...profileData });
+          setForm({ display_name: user.full_name || "", username: user.username || "", ...profileData });
         } else {
           setForm({
-            display_name: currentUser.full_name || "",
-            username: currentUser.username || "",
+            display_name: user.full_name || "",
+            username: user.username || "",
             playing_role: "",
             batting_style: "",
             bowling_style: "",
@@ -73,13 +72,13 @@ export default function Profile() {
             bio: "",
           });
         }
-      } catch (e) {
-        setUser(null);
+      } catch {
+        // Silently handle errors
       }
       setLoading(false);
     }
     loadProfile();
-  }, []);
+  }, [user]);
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];

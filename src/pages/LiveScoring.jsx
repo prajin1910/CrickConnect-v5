@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,7 +37,7 @@ const BALL_EVENTS = [
 
 export default function LiveScoring() {
   const { matchId } = useParams();
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [match, setMatch] = useState(null);
   const [teamA, setTeamA] = useState(null);
   const [teamB, setTeamB] = useState(null);
@@ -47,11 +48,9 @@ export default function LiveScoring() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (!matchId) return;
     async function load() {
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
-
         const matchData = await base44.entities.Match.get(matchId);
         setMatch(matchData);
 

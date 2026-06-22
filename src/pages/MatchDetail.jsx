@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,8 +22,8 @@ import {
 
 export default function MatchDetail() {
   const { matchId } = useParams();
+  const { user } = useAuth();
   const [match, setMatch] = useState(null);
-  const [user, setUser] = useState(null);
   const [teamA, setTeamA] = useState(null);
   const [teamB, setTeamB] = useState(null);
   const [innings, setInnings] = useState([]);
@@ -38,9 +39,6 @@ export default function MatchDetail() {
   useEffect(() => {
     async function load() {
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
-
         const matchData = await base44.entities.Match.get(matchId);
         setMatch(matchData);
 
@@ -95,7 +93,7 @@ export default function MatchDetail() {
         }
 
         // Check if current user already confirmed participation
-        if (currentUser && parts.some(p => p.user_id === currentUser.id)) {
+        if (user && parts.some(p => p.user_id === user.id)) {
           setHasConfirmed(true);
         }
       } catch (e) {

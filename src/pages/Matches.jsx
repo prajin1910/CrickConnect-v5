@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ const BALL_TYPES = ["leather", "tennis", "tape"];
 const STATUSES = ["upcoming", "live", "completed", "cancelled"];
 
 export default function Matches() {
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [matches, setMatches] = useState([]);
   const [teams, setTeams] = useState([]);
   const [teamMap, setTeamMap] = useState({});
@@ -64,16 +65,14 @@ export default function Matches() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (!user?.id) { setLoading(false); return; }
     async function load() {
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
-
         const [allMatches, allTeams, memberships] = await Promise.all([
           base44.entities.Match.list("-date", 50).catch(() => []),
           base44.entities.Team.list().catch(() => []),
           base44.entities.TeamMember
-            .filter({ user_id: currentUser.id })
+            .filter({ user_id: user.id })
             .catch(() => []),
         ]);
 
@@ -88,7 +87,7 @@ export default function Matches() {
         setMemberTeams(allTeams.filter((t) => myTeamIds.includes(t.id)));
 
         const captainTeamIds = allTeams
-          .filter((t) => t.captain_id === currentUser.id)
+          .filter((t) => t.captain_id === user.id)
           .map((t) => t.id);
 
         if (captainTeamIds.length > 0) {
@@ -100,13 +99,13 @@ export default function Matches() {
             .catch(() => []);
           setChallenges(challs);
         }
-      } catch (e) {
-        setUser(null);
+      } catch {
+        // Silently handle errors
       }
       setLoading(false);
     }
     load();
-  }, []);
+  }, [user]);
 
   const handleCreateMatch = async () => {
     if (!createForm.team_a_id || !createForm.team_b_id || !createForm.date)

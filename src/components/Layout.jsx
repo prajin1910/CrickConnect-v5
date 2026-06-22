@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Outlet, NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,7 @@ const navItems = [
 ];
 
 export default function Layout() {
+  const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [theme, setTheme] = useState(() => {
@@ -40,26 +42,20 @@ export default function Layout() {
     }
     return "dark";
   });
-  const [user, setUser] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
+    document.documentElement.classList.toggle("dark", theme === "dark");
     localStorage.setItem("crickconnect-theme", theme);
   }, [theme]);
 
   useEffect(() => {
-    base44.auth.me().then(setUser).catch(() => setUser(null));
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
+    if (!user?.id) return;
     base44.entities.Notification.filter({ user_id: user.id, read: false })
       .then((notifs) => setUnreadCount(notifs.length))
       .catch(() => {});
-  }, [user, location]);
+  }, [user, location.pathname]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -69,8 +65,9 @@ export default function Layout() {
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-border/40">
-        <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
+      {/* Logo */}
+      <div className={`flex items-center gap-3 px-4 py-5 border-b border-border/40 ${collapsed ? "justify-center" : ""}`}>
+        <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-chart-2 flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary/20">
           <Swords className="w-5 h-5 text-primary-foreground" />
         </div>
         {!collapsed && (
@@ -79,14 +76,19 @@ export default function Layout() {
           </span>
         )}
       </div>
+
+      {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {navItems.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.to === "/"}
+            title={collapsed ? item.label : undefined}
             className={({ isActive }) =>
               `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
+                collapsed ? "justify-center" : ""
+              } ${
                 isActive
                   ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                   : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -104,8 +106,11 @@ export default function Layout() {
         {user?.role === "admin" && (
           <NavLink
             to="/admin"
+            title={collapsed ? "Admin Portal" : undefined}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group mt-4 ${
+              `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 mt-4 ${
+                collapsed ? "justify-center" : ""
+              } ${
                 isActive
                   ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                   : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -114,17 +119,18 @@ export default function Layout() {
           >
             <Settings className="w-5 h-5 flex-shrink-0" />
             {!collapsed && (
-              <span className="font-medium text-sm whitespace-nowrap">
-                Admin Portal
-              </span>
+              <span className="font-medium text-sm whitespace-nowrap">Admin Portal</span>
             )}
           </NavLink>
         )}
       </nav>
-      <div className="px-3 py-4 border-t border-border/40 space-y-2">
+
+      {/* Bottom Section */}
+      <div className={`px-3 py-4 border-t border-border/40 space-y-1 ${collapsed ? "items-center" : ""}`}>
         <button
           onClick={toggleTheme}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-200"
+          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          className={`flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-200 ${collapsed ? "justify-center" : ""}`}
         >
           {theme === "dark" ? (
             <Sun className="w-5 h-5 flex-shrink-0" />
@@ -133,22 +139,21 @@ export default function Layout() {
           )}
           {!collapsed && <span className="text-sm font-medium">Toggle theme</span>}
         </button>
+
+        <button
+          onClick={logout}
+          title="Sign out"
+          className={`flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-red-400 hover:bg-red-400/10 transition-all duration-200 ${collapsed ? "justify-center" : ""}`}
+        >
+          <LogOut className="w-5 h-5 flex-shrink-0" />
+          {!collapsed && <span className="text-sm font-medium">Sign out</span>}
+        </button>
+
+        {/* User info */}
         {user && (
-          <button
-            onClick={() => {
-              base44.auth.logout();
-              window.location.href = "/login";
-            }}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-red-400 hover:bg-red-400/10 transition-all duration-200"
-          >
-            <LogOut className="w-5 h-5 flex-shrink-0" />
-            {!collapsed && <span className="text-sm font-medium">Log out</span>}
-          </button>
-        )}
-        {user && (
-          <div className="flex items-center gap-3 px-3 py-2.5">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-chart-2 flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
-              {user.full_name?.[0] || user.email?.[0] || "?"}
+          <div className={`flex items-center gap-3 px-3 py-2.5 ${collapsed ? "justify-center" : ""}`}>
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-chart-2 flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0 shadow-sm">
+              {(user.full_name || user.email || "?")[0].toUpperCase()}
             </div>
             {!collapsed && (
               <div className="min-w-0">
@@ -156,7 +161,7 @@ export default function Layout() {
                   {user.full_name || user.email}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {user.username || "Player"}
+                  @{user.username || user.email?.split("@")[0] || "player"}
                 </p>
               </div>
             )}
@@ -170,14 +175,15 @@ export default function Layout() {
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col flex-shrink-0 glass-dark border-r border-border/30 transition-all duration-300 ${
+        className={`hidden lg:flex flex-col flex-shrink-0 glass-dark border-r border-border/30 transition-all duration-300 relative ${
           collapsed ? "w-[72px]" : "w-[260px]"
         }`}
       >
         <SidebarContent />
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-card border border-border flex items-center justify-center hover:bg-accent transition-colors"
+          className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-card border border-border flex items-center justify-center hover:bg-accent transition-colors z-10 shadow-sm"
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? (
             <ChevronRight className="w-3.5 h-3.5" />
@@ -193,7 +199,7 @@ export default function Layout() {
           variant="ghost"
           size="icon"
           onClick={() => setMobileOpen(true)}
-          className="glass"
+          className="glass shadow-sm"
         >
           <Menu className="w-5 h-5" />
         </Button>
@@ -207,7 +213,7 @@ export default function Layout() {
             onClick={() => setMobileOpen(false)}
           />
           <aside className="absolute left-0 top-0 bottom-0 w-[280px] glass-dark border-r border-border/30 animate-in slide-in-from-left duration-300">
-            <div className="absolute top-4 right-4">
+            <div className="absolute top-4 right-4 z-10">
               <Button
                 variant="ghost"
                 size="icon"
@@ -224,28 +230,42 @@ export default function Layout() {
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto">
         {/* Top Bar */}
-        <div className="sticky top-0 z-30 glass-dark border-b border-border/30 px-6 py-3 flex items-center justify-end gap-3">
+        <div className="sticky top-0 z-30 glass-dark border-b border-border/30 px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="lg:hidden w-8" /> {/* spacer for mobile menu button */}
+          <div className="flex-1" />
           {user && (
-            <>
+            <div className="flex items-center gap-3">
               <NavLink
                 to="/profile"
                 className="relative p-2 rounded-xl hover:bg-accent transition-colors"
+                title="Notifications"
               >
                 <Bell className="w-5 h-5 text-muted-foreground" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center animate-in zoom-in">
+                  <span className="absolute -top-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
               </NavLink>
               <div className="w-px h-6 bg-border/50" />
-              <div className="text-sm text-muted-foreground">
-                {user.full_name || user.email}
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-chart-2 flex items-center justify-center text-primary-foreground text-xs font-bold">
+                  {(user.full_name || user.email || "?")[0].toUpperCase()}
+                </div>
+                <span className="hidden sm:block text-sm text-muted-foreground">
+                  {user.full_name || user.email}
+                </span>
+                {user.role === "admin" && (
+                  <span className="hidden sm:block text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full border border-primary/20 font-medium">
+                    Admin
+                  </span>
+                )}
               </div>
-            </>
+            </div>
           )}
         </div>
-        <div className="p-6 lg:p-8 max-w-7xl mx-auto">
+
+        <div className="p-4 lg:p-8 max-w-7xl mx-auto">
           <Outlet />
         </div>
       </main>

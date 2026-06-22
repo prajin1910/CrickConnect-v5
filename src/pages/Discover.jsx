@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -45,18 +46,17 @@ export default function Discover() {
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
-  const [currentUser, setCurrentUser] = useState(null);
+  const { user: currentUser } = useAuth();
   const [myTeams, setMyTeams] = useState([]);
   const PAGE_SIZE = 12;
   const { toast } = useToast();
 
   useEffect(() => {
-    base44.auth.me().then(async (u) => {
-      setCurrentUser(u);
-      const teams = await base44.entities.Team.filter({ captain_id: u.id }).catch(() => []);
-      setMyTeams(teams);
-    }).catch(() => { });
-  }, []);
+    if (!currentUser?.id) return;
+    base44.entities.Team.filter({ captain_id: currentUser.id })
+      .then(setMyTeams)
+      .catch(() => {});
+  }, [currentUser]);
 
   const loadProfiles = useCallback(
     async (reset = false) => {

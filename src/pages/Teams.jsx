@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ import {
 } from "lucide-react";
 
 export default function Teams() {
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [teams, setTeams] = useState([]);
   const [memberTeams, setMemberTeams] = useState([]);
   const [teamInvites, setTeamInvites] = useState([]);
@@ -42,18 +43,16 @@ export default function Teams() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (!user?.id) { setLoading(false); return; }
     async function load() {
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
-
         const [allTeams, memberships, invites] = await Promise.all([
           base44.entities.Team.list("-created_date", 50).catch(() => []),
           base44.entities.TeamMember
-            .filter({ user_id: currentUser.id })
+            .filter({ user_id: user.id })
             .catch(() => []),
           base44.entities.TeamJoinRequest
-            .filter({ user_id: currentUser.id, type: "invite", status: "pending" })
+            .filter({ user_id: user.id, type: "invite", status: "pending" })
             .catch(() => []),
         ]);
 
@@ -64,12 +63,12 @@ export default function Teams() {
         const myTeams = allTeams.filter((t) => memberTeamIds.includes(t.id));
         setMemberTeams(myTeams);
       } catch (e) {
-        setUser(null);
+        // Silently handle errors
       }
       setLoading(false);
     }
     load();
-  }, []);
+  }, [user]);
 
   const handleCreate = async () => {
     if (!createForm.team_name.trim()) return;

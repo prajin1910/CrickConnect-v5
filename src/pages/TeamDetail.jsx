@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,8 +35,8 @@ import {
 
 export default function TeamDetail() {
   const { teamId } = useParams();
+  const { user } = useAuth();
   const [team, setTeam] = useState(null);
-  const [user, setUser] = useState(null);
   const [members, setMembers] = useState([]);
   const [teamStats, setTeamStats] = useState({
     totalMatches: 0,
@@ -60,15 +61,13 @@ export default function TeamDetail() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (!teamId || !user?.id) return;
     async function load() {
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
-
         const teamData = await base44.entities.Team.get(teamId);
         setTeam(teamData);
 
-        const isCap = teamData.captain_id === currentUser.id;
+        const isCap = teamData.captain_id === user.id;
         setIsCaptain(isCap);
 
         const [teamMembers, requests] = await Promise.all([
@@ -84,12 +83,12 @@ export default function TeamDetail() {
         ]);
 
         setMembers(teamMembers);
-        const amMember = teamMembers.some((m) => m.user_id === currentUser.id);
+        const amMember = teamMembers.some((m) => m.user_id === user.id);
         setIsMember(amMember);
 
         if (!amMember) {
           const existingReq = await base44.entities.TeamJoinRequest
-            .filter({ team_id: teamId, user_id: currentUser.id })
+            .filter({ team_id: teamId, user_id: user.id })
             .then((r) => r[0] || null)
             .catch(() => null);
           setMyRequest(existingReq);
