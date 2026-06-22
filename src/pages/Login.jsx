@@ -1,16 +1,19 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogIn, Mail, Lock, Loader2, Eye, EyeOff, Swords } from "lucide-react";
+import { LogIn, Mail, Lock, Loader2, Eye, EyeOff, Swords, AlertCircle } from "lucide-react";
 
 export default function Login() {
+  const { checkUserAuth } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -19,14 +22,22 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setNeedsVerification(false);
     if (!email.trim()) { setError("Email is required"); return; }
     if (!password) { setError("Password is required"); return; }
     setLoading(true);
     try {
       await base44.auth.loginViaEmailPassword(email.trim().toLowerCase(), password);
+      // Token is now set — refresh AuthContext state so RequireAuth sees isAuthenticated=true
+      await checkUserAuth();
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err.message || "Invalid email or password");
+      if (err.data?.needsVerification) {
+        setNeedsVerification(true);
+        setError("Your email isn't verified yet. A new code has been sent to your inbox.");
+      } else {
+        setError(err.message || "Invalid email or password");
+      }
     } finally {
       setLoading(false);
     }
@@ -41,8 +52,7 @@ export default function Login() {
           <div className="absolute bottom-20 right-10 w-80 h-80 rounded-full bg-chart-2 blur-3xl" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-primary/30 blur-[120px]" />
         </div>
-        {/* Cricket field pattern */}
-        <div className="absolute inset-0 opacity-5" style={{backgroundImage: 'radial-gradient(circle, hsl(150,100%,42%) 1px, transparent 1px)', backgroundSize: '40px 40px'}} />
+        <div className="absolute inset-0 opacity-5" style={{ backgroundImage: 'radial-gradient(circle, hsl(150,100%,42%) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
 
         <div className="relative z-10 text-center max-w-md">
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-chart-2 mb-6 shadow-2xl shadow-primary/30">
@@ -89,9 +99,24 @@ export default function Login() {
           </div>
 
           {error && (
-            <div className="mb-5 flex items-start gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-              <span className="mt-0.5 shrink-0">⚠</span>
-              <span>{error}</span>
+            <div className={`mb-5 flex items-start gap-3 p-4 rounded-xl text-sm border ${
+              needsVerification
+                ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
+                : "bg-destructive/10 border-destructive/20 text-destructive"
+            }`}>
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+              <div>
+                <span>{error}</span>
+                {needsVerification && (
+                  <Link
+                    to="/register"
+                    className="block mt-2 text-amber-400 font-semibold underline underline-offset-2"
+                    state={{ email }}
+                  >
+                    Go to verification →
+                  </Link>
+                )}
+              </div>
             </div>
           )}
 
@@ -151,15 +176,9 @@ export default function Login() {
               disabled={loading}
             >
               {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Signing in...
-                </>
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Signing in...</>
               ) : (
-                <>
-                  <LogIn className="w-4 h-4 mr-2" />
-                  Sign in
-                </>
+                <><LogIn className="w-4 h-4 mr-2" />Sign in</>
               )}
             </Button>
           </form>

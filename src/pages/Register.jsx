@@ -1,11 +1,15 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { UserPlus, Mail, Lock, Loader2, Eye, EyeOff, Swords, User, CheckCircle2, Circle } from "lucide-react";
+import {
+  UserPlus, Mail, Lock, Loader2, Eye, EyeOff, Swords,
+  User, CheckCircle2, Circle, PartyPopper
+} from "lucide-react";
 
 function PasswordStrength({ password }) {
   const checks = [
@@ -20,7 +24,7 @@ function PasswordStrength({ password }) {
   return (
     <div className="mt-2 space-y-2">
       <div className="flex gap-1">
-        {[0,1,2].map(i => (
+        {[0, 1, 2].map(i => (
           <div key={i} className={`h-1 flex-1 rounded-full transition-all ${i < passed ? color : "bg-border"}`} />
         ))}
       </div>
@@ -38,6 +42,7 @@ function PasswordStrength({ password }) {
 }
 
 export default function Register() {
+  const { checkUserAuth } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,6 +54,7 @@ export default function Register() {
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [success, setSuccess] = useState(false);
   const navigate = useNavigate();
 
   const startCooldown = () => {
@@ -86,14 +92,16 @@ export default function Register() {
     setLoading(true);
     try {
       const result = await base44.auth.verifyOtp({ email: email.trim().toLowerCase(), otpCode });
-      if (result?.access_token) {
-        base44.auth.setToken(result.access_token);
-      }
-      navigate("/", { replace: true });
+      // Token is set inside verifyOtp — now refresh the auth context state
+      await checkUserAuth();
+      // Show success screen briefly, then navigate
+      setSuccess(true);
+      setTimeout(() => {
+        navigate("/", { replace: true });
+      }, 2000);
     } catch (err) {
-      setError(err.message || "Invalid verification code");
-    } finally {
       setLoading(false);
+      setError(err.message || "Invalid verification code. Please try again.");
     }
   };
 
@@ -108,6 +116,30 @@ export default function Register() {
     }
   };
 
+  // ── Success Screen ──────────────────────────────────────────
+  if (success) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center space-y-6 animate-in fade-in zoom-in duration-500">
+          <div className="w-24 h-24 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto ring-4 ring-emerald-500/20">
+            <CheckCircle2 className="w-12 h-12 text-emerald-500" />
+          </div>
+          <div>
+            <h2 className="text-3xl font-display font-bold text-foreground">Registration Successful!</h2>
+            <p className="text-muted-foreground mt-2">
+              Welcome to CrickConnect, <span className="text-foreground font-semibold">{fullName}</span>! 🏏
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Taking you to the dashboard...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── OTP Verification Screen ─────────────────────────────────
   if (showOtp) {
     return (
       <div className="min-h-screen flex bg-background overflow-hidden">
@@ -117,13 +149,19 @@ export default function Register() {
             <div className="absolute top-10 left-10 w-64 h-64 rounded-full bg-primary blur-3xl" />
             <div className="absolute bottom-20 right-10 w-80 h-80 rounded-full bg-chart-2 blur-3xl" />
           </div>
-          <div className="absolute inset-0 opacity-5" style={{backgroundImage: 'radial-gradient(circle, hsl(150,100%,42%) 1px, transparent 1px)', backgroundSize: '40px 40px'}} />
+          <div className="absolute inset-0 opacity-5" style={{ backgroundImage: 'radial-gradient(circle, hsl(150,100%,42%) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
           <div className="relative z-10 text-center max-w-md">
             <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-chart-2 mb-6 shadow-2xl shadow-primary/30">
               <Mail className="w-10 h-10 text-primary-foreground" />
             </div>
             <h2 className="text-4xl font-display font-bold text-white mb-4">Check your inbox</h2>
-            <p className="text-white/60 leading-relaxed">We've sent a 6-digit verification code to your email. Enter it to complete your registration.</p>
+            <p className="text-white/60 leading-relaxed">
+              We've sent a 6-digit verification code to your email. Enter it to complete your registration.
+            </p>
+            <div className="mt-8 p-4 bg-white/5 rounded-2xl border border-white/10 text-left">
+              <p className="text-sm text-white/60">Sent to</p>
+              <p className="text-white font-semibold mt-1 truncate">{email}</p>
+            </div>
           </div>
         </div>
 
@@ -137,10 +175,27 @@ export default function Register() {
               <span className="text-2xl font-display font-bold text-foreground">CrickConnect</span>
             </div>
 
+            {/* Step indicator */}
+            <div className="flex items-center gap-2 mb-8">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center">
+                  <CheckCircle2 className="w-4 h-4 text-primary" />
+                </div>
+                <span className="text-xs text-muted-foreground">Account created</span>
+              </div>
+              <div className="flex-1 h-px bg-border" />
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center">
+                  <span className="text-xs text-primary-foreground font-bold">2</span>
+                </div>
+                <span className="text-xs text-foreground font-medium">Verify email</span>
+              </div>
+            </div>
+
             <div className="mb-8">
               <h2 className="text-3xl font-display font-bold text-foreground">Verify your email</h2>
               <p className="text-muted-foreground mt-2">
-                We sent a 6-digit code to <span className="text-foreground font-medium">{email}</span>
+                Enter the 6-digit code sent to <span className="text-foreground font-medium">{email}</span>
               </p>
             </div>
 
@@ -155,7 +210,13 @@ export default function Register() {
               <div>
                 <Label className="text-sm font-medium mb-3 block">Verification code</Label>
                 <div className="flex justify-start">
-                  <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode} autoFocus>
+                  <InputOTP
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={setOtpCode}
+                    autoFocus
+                    onComplete={handleVerify}
+                  >
                     <InputOTPGroup>
                       <InputOTPSlot index={0} className="h-14 w-12 text-lg" />
                       <InputOTPSlot index={1} className="h-14 w-12 text-lg" />
@@ -203,6 +264,7 @@ export default function Register() {
     );
   }
 
+  // ── Registration Form ───────────────────────────────────────
   return (
     <div className="min-h-screen flex bg-background overflow-hidden">
       {/* Left Branding Panel */}
@@ -212,7 +274,7 @@ export default function Register() {
           <div className="absolute bottom-20 right-10 w-80 h-80 rounded-full bg-chart-2 blur-3xl" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-primary/30 blur-[120px]" />
         </div>
-        <div className="absolute inset-0 opacity-5" style={{backgroundImage: 'radial-gradient(circle, hsl(150,100%,42%) 1px, transparent 1px)', backgroundSize: '40px 40px'}} />
+        <div className="absolute inset-0 opacity-5" style={{ backgroundImage: 'radial-gradient(circle, hsl(150,100%,42%) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
         <div className="relative z-10 text-center max-w-md">
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-chart-2 mb-6 shadow-2xl shadow-primary/30">
             <Swords className="w-10 h-10 text-primary-foreground" />
@@ -332,9 +394,7 @@ export default function Register() {
                   placeholder="Repeat your password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className={`pl-10 pr-11 h-12 bg-card/50 border-border/60 focus:border-primary transition-colors ${
-                    confirmPassword && confirmPassword !== password ? "border-destructive focus:border-destructive" : ""
-                  }`}
+                  className={`pl-10 pr-11 h-12 bg-card/50 border-border/60 focus:border-primary transition-colors ${confirmPassword && confirmPassword !== password ? "border-destructive focus:border-destructive" : ""}`}
                   required
                 />
                 <button
