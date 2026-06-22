@@ -82,11 +82,13 @@ async function connectDB() {
 connectDB();
 
 // --- EMAIL CONFIGURATION ---
+const EMAIL_USER = process.env.EMAIL_USER || 'saiarun0109@gmail.com';
+const EMAIL_PASS = process.env.EMAIL_PASS || 'dvjd kstx farq jjnl';
 let transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
-    user: 'saiarun0109@gmail.com',
-    pass: 'dvjd kstx farq jjnl'
+    user: EMAIL_USER,
+    pass: EMAIL_PASS
   }
 });
 console.log('Gmail SMTP transporter configured.');
@@ -114,7 +116,7 @@ async function sendOtpEmail(email, otpCode) {
     `;
 
     const info = await transporter.sendMail({
-      from: '"Cricket Connect" <saiarun0109@gmail.com>',
+      from: `"Cricket Connect" <${EMAIL_USER}>`,
       to: email,
       subject: "Your Cricket Connect OTP Verification Code",
       text: `Your verification code is: ${otpCode}`,
@@ -310,14 +312,93 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
   }
 });
 
-// Reset Password Request
+// Reset Password Request — sends OTP to user's email
 app.post('/api/auth/reset-password-request', async (req, res) => {
-  res.json({ message: 'Success' });
+  const { email } = req.body;
+  if (!email) {
+    return res.status(400).json({ message: 'Email is required' });
+  }
+  try {
+    const user = await db.collection('users').findOne({ email: email.toLowerCase().trim() });
+    // Always return success to avoid email enumeration attacks
+    if (!user) {
+      return res.json({ message: 'If an account exists, a reset code has been sent.' });
+    }
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    await db.collection('users').updateOne(
+      { id: user.id },
+      { $set: { reset_otp: otpCode, reset_otp_expiry: otpExpiry } }
+    );
+    // Send reset OTP email
+    if (transporter) {
+      try {
+        const htmlTemplate = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px; background-color: #ffffff;">
+            <div style="text-align: center; margin-bottom: 20px;">
+              <h2 style="color: #0f172a; margin: 0;">Cricket Connect</h2>
+            </div>
+            <div style="padding: 20px; background-color: #f8fafc; border-radius: 8px;">
+              <h3 style="color: #334155; margin-top: 0;">Password Reset Request</h3>
+              <p style="color: #475569; font-size: 16px; line-height: 1.5;">Use the following OTP code to reset your password:</p>
+              <div style="text-align: center; margin: 30px 0;">
+                <span style="display: inline-block; padding: 15px 30px; font-size: 24px; font-weight: bold; letter-spacing: 5px; color: #ffffff; background-color: #dc2626; border-radius: 6px;">${otpCode}</span>
+              </div>
+              <p style="color: #475569; font-size: 14px; margin-bottom: 0;">This code expires in 10 minutes. If you didn't request this, you can safely ignore this email.</p>
+            </div>
+            <div style="text-align: center; margin-top: 20px; color: #94a3b8; font-size: 12px;">
+              &copy; ${new Date().getFullYear()} Cricket Connect. All rights reserved.
+            </div>
+          </div>
+        `;
+        await transporter.sendMail({
+          from: `"Cricket Connect" <${EMAIL_USER}>`,
+          to: email,
+          subject: 'Cricket Connect — Password Reset Code',
+          text: `Your password reset code is: ${otpCode}. It expires in 10 minutes.`,
+          html: htmlTemplate
+        });
+      } catch (emailErr) {
+        console.error('Failed to send reset email:', emailErr);
+      }
+    }
+    res.json({ message: 'If an account exists, a reset code has been sent.' });
+  } catch (error) {
+    console.error('Reset password request error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
 });
 
-// Reset Password
+// Reset Password — verify OTP and set new password
 app.post('/api/auth/reset-password', async (req, res) => {
-  res.json({ message: 'Success' });
+  const { email, otp, newPassword } = req.body;
+  if (!email || !otp || !newPassword) {
+    return res.status(400).json({ message: 'Email, OTP, and new password are required' });
+  }
+  if (newPassword.length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters' });
+  }
+  try {
+    const user = await db.collection('users').findOne({ email: email.toLowerCase().trim() });
+    if (!user) {
+      return res.status(400).json({ message: 'Invalid email or OTP' });
+    }
+    if (!user.reset_otp || user.reset_otp !== otp) {
+      return res.status(400).json({ message: 'Invalid OTP code' });
+    }
+    if (user.reset_otp_expiry && new Date(user.reset_otp_expiry) < new Date()) {
+      return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
+    }
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await db.collection('users').updateOne(
+      { id: user.id },
+      { $set: { password: hashedPassword }, $unset: { reset_otp: '', reset_otp_expiry: '' } }
+    );
+    res.json({ message: 'Password reset successfully' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
 });
 
 // --- FILE UPLOAD ENDPOINT ---
@@ -487,7 +568,7 @@ app.put('/api/entities/:entityName/:id', authenticateToken, async (req, res) => 
       { returnDocument: 'after' }
     );
 
-    const updatedDoc = result.value || await collection.findOne(query);
+    const updatedDoc = result || await collection.findOne(query);
     if (!updatedDoc) {
       return res.status(404).json({ message: `${entityName} not found` });
     }

@@ -448,8 +448,8 @@ export default function Home() {
                     >
                       <Badge
                         className={`text-[10px] ${match.status === "live"
-                            ? "bg-red-500/10 text-red-500 border-red-500/20"
-                            : "bg-muted text-muted-foreground"
+                          ? "bg-red-500/10 text-red-500 border-red-500/20"
+                          : "bg-muted text-muted-foreground"
                           }`}
                       >
                         {match.status}

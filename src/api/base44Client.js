@@ -88,10 +88,10 @@ export const base44 = {
         body: JSON.stringify({ email }),
       });
     },
-    async resetPassword({ resetToken, newPassword }) {
+    async resetPassword({ email, otp, newPassword }) {
       return fetchApi('/api/auth/reset-password', {
         method: 'POST',
-        body: JSON.stringify({ resetToken, newPassword }),
+        body: JSON.stringify({ email, otp, newPassword }),
       });
     }
   },

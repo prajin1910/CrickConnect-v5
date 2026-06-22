@@ -12,13 +12,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
+
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
@@ -82,9 +77,9 @@ export default function TeamDetail() {
             .catch(() => []),
           isCap
             ? base44.entities.TeamJoinRequest
-                .filter({ team_id: teamId, status: "pending" })
-                .then(reqs => reqs.filter(r => r.type !== 'invite'))
-                .catch(() => [])
+              .filter({ team_id: teamId, status: "pending" })
+              .then(reqs => reqs.filter(r => r.type !== 'invite'))
+              .catch(() => [])
             : Promise.resolve([]),
         ]);
 
@@ -126,7 +121,7 @@ export default function TeamDetail() {
           setMemberUsers(userMap);
           setRequestUsers(userMap);
           setMemberProfiles(profileMap);
-          
+
           // Fetch stats
           try {
             const [allMatches, allInnings, allCareerStats] = await Promise.all([
@@ -134,29 +129,29 @@ export default function TeamDetail() {
               base44.entities.Innings.list().catch(() => []),
               base44.entities.PlayerCareerStats.list().catch(() => [])
             ]);
-            
+
             const teamMatches = allMatches.filter(m => m.team_a_id === teamId || m.team_b_id === teamId);
             const teamInnings = allInnings.filter(i => i.batting_team_id === teamId);
-            
+
             const highestScore = teamInnings.reduce((max, i) => i.total_runs > max ? i.total_runs : max, 0);
-            
+
             const memberStats = allCareerStats.filter(s => teamMembers.some(m => m.user_id === s.user_id) || teamData.captain_id === s.user_id);
-            
+
             let topScorer = null;
             let topWicketTaker = null;
-            
+
             if (memberStats.length > 0) {
               const byRuns = [...memberStats].sort((a, b) => b.total_runs - a.total_runs);
               if (byRuns[0] && byRuns[0].total_runs > 0) {
                 topScorer = { user: userMap[byRuns[0].user_id], stats: byRuns[0] };
               }
-              
+
               const byWickets = [...memberStats].sort((a, b) => b.total_wickets - a.total_wickets);
               if (byWickets[0] && byWickets[0].total_wickets > 0) {
                 topWicketTaker = { user: userMap[byWickets[0].user_id], stats: byWickets[0] };
               }
             }
-            
+
             setTeamStats({
               totalMatches: teamMatches.length,
               highestScore,

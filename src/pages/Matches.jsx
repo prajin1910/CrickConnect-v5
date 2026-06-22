@@ -29,7 +29,6 @@ import {
   MapPin,
   Clock,
   Calendar,
-  Activity,
   Play,
   Check,
   X,
@@ -114,7 +113,7 @@ export default function Matches() {
       return;
     setCreating(true);
     try {
-      const match = await base44.entities.Match.create(createForm);
+      const match = await base44.entities.Match.create({ ...createForm, status: "upcoming" });
       setMatches((prev) => [match, ...prev]);
       setShowCreate(false);
       setCreateForm({
@@ -161,6 +160,7 @@ export default function Matches() {
           custom_overs: challenge.custom_overs,
           ball_type: challenge.ball_type,
           description: challenge.description,
+          status: "upcoming",
         });
         toast({ title: "Challenge accepted!", description: "Match has been created." });
       } else {

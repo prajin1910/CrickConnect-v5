@@ -14,7 +14,6 @@ import {
   ArrowLeft,
   Play,
   Users,
-  Trophy,
   Target,
   TrendingUp,
   Shield,
@@ -30,7 +29,10 @@ export default function MatchDetail() {
   const [participants, setParticipants] = useState([]);
   const [battingStats, setBattingStats] = useState([]);
   const [bowlingStats, setBowlingStats] = useState([]);
+  const [userMap, setUserMap] = useState({});
   const [loading, setLoading] = useState(true);
+  const [confirming, setConfirming] = useState(false);
+  const [hasConfirmed, setHasConfirmed] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -70,6 +72,31 @@ export default function MatchDetail() {
           ]);
           setBattingStats(batStats);
           setBowlingStats(bowlStats);
+
+          // Fetch user names for stats display
+          const allUserIds = [
+            ...new Set([
+              ...batStats.map(s => s.user_id),
+              ...bowlStats.map(s => s.user_id),
+            ].filter(Boolean))
+          ];
+          if (allUserIds.length > 0) {
+            const allUsers = await base44.entities.User.list("-created_date", 1000).catch(() => []);
+            const uMap = {};
+            allUsers.forEach(u => (uMap[u.id] = u));
+            setUserMap(uMap);
+          }
+        } else {
+          // Even for non-completed matches, fetch users for participant display
+          const allUsers = await base44.entities.User.list("-created_date", 1000).catch(() => []);
+          const uMap = {};
+          allUsers.forEach(u => (uMap[u.id] = u));
+          setUserMap(uMap);
+        }
+
+        // Check if current user already confirmed participation
+        if (currentUser && parts.some(p => p.user_id === currentUser.id)) {
+          setHasConfirmed(true);
         }
       } catch (e) {
         console.error("Failed to load match", e);
@@ -218,8 +245,29 @@ export default function MatchDetail() {
               </Link>
             )}
             {match.status === "upcoming" && user && (
-              <Button variant="outline" className="rounded-xl">
-                <Users className="w-4 h-4 mr-2" /> Confirm Participation
+              <Button
+                variant={hasConfirmed ? "ghost" : "outline"}
+                className="rounded-xl"
+                disabled={confirming || hasConfirmed}
+                onClick={async () => {
+                  setConfirming(true);
+                  try {
+                    await base44.entities.MatchParticipant.create({
+                      match_id: matchId,
+                      user_id: user.id,
+                      team_id: "",
+                    });
+                    setHasConfirmed(true);
+                    setParticipants(prev => [...prev, { match_id: matchId, user_id: user.id }]);
+                    toast({ title: "Confirmed!", description: "You've confirmed your participation." });
+                  } catch (e) {
+                    toast({ title: "Error", description: "Failed to confirm.", variant: "destructive" });
+                  }
+                  setConfirming(false);
+                }}
+              >
+                <Users className="w-4 h-4 mr-2" />
+                {hasConfirmed ? "Participation Confirmed ✓" : confirming ? "Confirming..." : "Confirm Participation"}
               </Button>
             )}
           </div>
@@ -261,7 +309,7 @@ export default function MatchDetail() {
                     className="flex items-center justify-between p-2.5 rounded-lg hover:bg-accent/30"
                   >
                     <span className="text-sm text-foreground">
-                      Player
+                      {userMap[stat.user_id]?.full_name || userMap[stat.user_id]?.email || "Player"}
                     </span>
                     <div className="flex items-center gap-4 text-xs">
                       <span className="text-foreground font-semibold">
@@ -299,7 +347,7 @@ export default function MatchDetail() {
                     className="flex items-center justify-between p-2.5 rounded-lg hover:bg-accent/30"
                   >
                     <span className="text-sm text-foreground">
-                      Player
+                      {userMap[stat.user_id]?.full_name || userMap[stat.user_id]?.email || "Player"}
                     </span>
                     <div className="flex items-center gap-4 text-xs">
                       <span className="text-muted-foreground">

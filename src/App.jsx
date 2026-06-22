@@ -28,6 +28,16 @@ const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } =
     useAuth();
 
+  // Handle auth redirect in useEffect to avoid render-during-render issues
+  useEffect(() => {
+    if (authError?.type === "auth_required") {
+      // Clear stale token before redirecting
+      localStorage.removeItem("token");
+      localStorage.removeItem("base44_access_token");
+      navigateToLogin();
+    }
+  }, [authError, navigateToLogin]);
+
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-background">
@@ -45,7 +55,7 @@ const AuthenticatedApp = () => {
     if (authError.type === "user_not_registered") {
       return <UserNotRegisteredError />;
     } else if (authError.type === "auth_required") {
-      navigateToLogin();
+      // Redirect is handled by useEffect above, render nothing while it fires
       return null;
     }
   }

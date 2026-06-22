@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, MapPin, Users, Filter, X, Trophy, Activity, Target } from "lucide-react";
+import { Search, MapPin, Users, Filter, X, Trophy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   Dialog,
@@ -56,7 +55,7 @@ export default function Discover() {
       setCurrentUser(u);
       const teams = await base44.entities.Team.filter({ captain_id: u.id }).catch(() => []);
       setMyTeams(teams);
-    }).catch(() => {});
+    }).catch(() => { });
   }, []);
 
   const loadProfiles = useCallback(
@@ -71,20 +70,20 @@ export default function Discover() {
         const merged = allUsers
           .filter((u) => u.role !== "admin")
           .map((u) => {
-          const p = allProfilesList.find(prof => prof.created_by_id === u.id) || {
-            id: `temp-${u.id}`,
-            created_by_id: u.id,
-            city: "Unknown",
-            area: "",
-            playing_role: "New Player",
-            batting_style: "",
-            bowling_style: "",
-            skill_level: "beginner",
-            availability_status: "available",
-            bio: "I just joined Cricket Connect!"
-          };
-          return { user: u, profile: p };
-        });
+            const p = allProfilesList.find(prof => prof.created_by_id === u.id) || {
+              id: `temp-${u.id}`,
+              created_by_id: u.id,
+              city: "Unknown",
+              area: "",
+              playing_role: "New Player",
+              batting_style: "",
+              bowling_style: "",
+              skill_level: "beginner",
+              availability_status: "available",
+              bio: "I just joined Cricket Connect!"
+            };
+            return { user: u, profile: p };
+          });
 
         let filtered = merged;
 
@@ -169,7 +168,7 @@ export default function Discover() {
     useEffect(() => {
       base44.entities.PlayerCareerStats.filter({ user_id: profile.created_by_id })
         .then(res => setStats(res[0]))
-        .catch(() => {});
+        .catch(() => { });
     }, [profile]);
 
     const handleInvite = async () => {
@@ -199,7 +198,7 @@ export default function Discover() {
           type: "invite",
           status: "pending"
         });
-        
+
         const teamName = myTeams.find(t => t.id === selectedTeam)?.team_name || "a team";
         await base44.entities.Notification.create({
           user_id: profile.created_by_id,
@@ -249,7 +248,7 @@ export default function Discover() {
 
         {stats && (
           <div>
-            <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><Trophy className="w-4 h-4 text-chart-3"/> Career Stats</h4>
+            <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><Trophy className="w-4 h-4 text-chart-3" /> Career Stats</h4>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="bg-accent/30 p-2 rounded-lg flex justify-between">
                 <span className="text-muted-foreground">Matches</span>

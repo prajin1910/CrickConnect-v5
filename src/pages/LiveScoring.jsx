@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +17,6 @@ import {
   ArrowLeft,
   Play,
   Pause,
-  Shield,
   Trophy,
 } from "lucide-react";
 
@@ -149,26 +148,33 @@ export default function LiveScoring() {
       const runs = eventDef?.runs || 0;
       const isExtra = ["no_ball", "wide", "bye", "leg_bye"].includes(eventType);
       const isWicket = eventType === "wicket";
+      const isLegalDelivery = !["no_ball", "wide"].includes(eventType);
 
-      const newBallNumber = currentInnings.current_ball + 1;
-      let newOverNumber = currentInnings.current_over;
+      let currentBall = currentInnings.current_ball || 0;
+      let currentOver = currentInnings.current_over || 0;
       let newTotalRuns = currentInnings.total_runs + runs;
       let newTotalWickets = currentInnings.total_wickets + (isWicket ? 1 : 0);
-      let newTotalOvers = currentInnings.total_overs;
 
-      // Over logic - 6 legal balls per over
-      if (!["no_ball", "wide"].includes(eventType)) {
-        if (newBallNumber > 6) {
-          newOverNumber += 1;
-          newTotalOvers = newOverNumber;
-          // Reset ball counter for new over
-        }
+      // Only legal deliveries advance the ball count
+      if (isLegalDelivery) {
+        currentBall += 1;
       }
+
+      // Over complete when 6 legal deliveries bowled
+      let overCompleted = false;
+      if (currentBall >= 6) {
+        currentOver += 1;
+        currentBall = 0;
+        overCompleted = true;
+      }
+
+      // Calculate total overs in cricket format (e.g., 2.3 = 2 overs and 3 balls)
+      const newTotalOvers = currentOver + (currentBall / 10);
 
       const ballEvent = await base44.entities.BallEvent.create({
         innings_id: currentInnings.id,
-        over_number: currentInnings.current_over,
-        ball_number: newBallNumber,
+        over_number: currentOver - (overCompleted ? 1 : 0),
+        ball_number: isLegalDelivery ? (overCompleted ? 6 : currentBall) : currentInnings.current_ball,
         runs,
         event_type: eventType,
         batsman_id: currentInnings.striker_id || user.id,
@@ -182,27 +188,29 @@ export default function LiveScoring() {
 
       setBallEvents((prev) => [...prev, ballEvent]);
 
-      // Update innings
-      const legalBallsInOver = newBallNumber > 6 ? 1 : newBallNumber;
-      const updatedInnings = {
+      // Build the innings update object
+      const inningsUpdate = {
         total_runs: newTotalRuns,
         total_wickets: newTotalWickets,
-        total_overs: newTotalOvers + (legalBallsInOver - 1) / 6 + 0.1,
-        current_over: newOverNumber,
-        current_ball: newBallNumber > 6 ? 1 : newBallNumber,
+        total_overs: newTotalOvers,
+        current_over: currentOver,
+        current_ball: currentBall,
       };
 
-      await base44.entities.Innings.update(currentInnings.id, updatedInnings);
-      setCurrentInnings((prev) => ({ ...prev, ...updatedInnings }));
-
-      // Auto rotate strike on odd runs (for non-extras)
-      if (!isExtra && runs % 2 === 1 && currentInnings.striker_id && currentInnings.non_striker_id) {
-        const tempStriker = currentInnings.striker_id;
-        await base44.entities.Innings.update(currentInnings.id, {
-          striker_id: currentInnings.non_striker_id,
-          non_striker_id: tempStriker,
-        });
+      // Auto rotate strike on odd runs (for non-extras) or at end of over
+      const shouldRotateStrike =
+        (!isExtra && runs % 2 === 1) || overCompleted;
+      if (
+        shouldRotateStrike &&
+        currentInnings.striker_id &&
+        currentInnings.non_striker_id
+      ) {
+        inningsUpdate.striker_id = currentInnings.non_striker_id;
+        inningsUpdate.non_striker_id = currentInnings.striker_id;
       }
+
+      await base44.entities.Innings.update(currentInnings.id, inningsUpdate);
+      setCurrentInnings((prev) => ({ ...prev, ...inningsUpdate }));
     } catch (e) {
       toast({ title: "Error", description: "Failed to record ball.", variant: "destructive" });
     }
@@ -327,6 +335,7 @@ export default function LiveScoring() {
                         await base44.entities.Match.update(matchId, {
                           toss_winner_id: v,
                         });
+                        setMatch((prev) => ({ ...prev, toss_winner_id: v }));
                       }}
                     >
                       <SelectTrigger>
@@ -351,6 +360,7 @@ export default function LiveScoring() {
                         await base44.entities.Match.update(matchId, {
                           batting_first_id: v,
                         });
+                        setMatch((prev) => ({ ...prev, batting_first_id: v }));
                       }}
                     >
                       <SelectTrigger>

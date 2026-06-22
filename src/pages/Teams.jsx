@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -117,7 +117,7 @@ export default function Teams() {
         setTeamInvites(prev => prev.filter(i => i.id !== inviteId));
         toast({ title: "Invite declined" });
       }
-    } catch(e) {
+    } catch (e) {
       toast({ title: "Error processing invite", variant: "destructive" });
     }
   };
@@ -285,19 +285,19 @@ export default function Teams() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {teamInvites.map((invite) => {
-               const team = teams.find(t => t.id === invite.team_id);
-               return (
-                 <Card key={invite.id} className="glass border-border/30 border-l-4 border-l-chart-3">
-                   <CardContent className="p-4">
-                     <p className="text-sm font-semibold">{team?.team_name || "A team"}</p>
-                     <p className="text-xs text-muted-foreground mb-3">Invited you to join</p>
-                     <div className="flex gap-2">
-                       <Button size="sm" onClick={() => handleInviteAction(invite.id, invite.team_id, "accepted")} className="bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30">Accept</Button>
-                       <Button size="sm" variant="ghost" onClick={() => handleInviteAction(invite.id, invite.team_id, "rejected")} className="text-red-400">Decline</Button>
-                     </div>
-                   </CardContent>
-                 </Card>
-               );
+              const team = teams.find(t => t.id === invite.team_id);
+              return (
+                <Card key={invite.id} className="glass border-border/30 border-l-4 border-l-chart-3">
+                  <CardContent className="p-4">
+                    <p className="text-sm font-semibold">{team?.team_name || "A team"}</p>
+                    <p className="text-xs text-muted-foreground mb-3">Invited you to join</p>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => handleInviteAction(invite.id, invite.team_id, "accepted")} className="bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30">Accept</Button>
+                      <Button size="sm" variant="ghost" onClick={() => handleInviteAction(invite.id, invite.team_id, "rejected")} className="text-red-400">Decline</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
             })}
           </div>
         </div>

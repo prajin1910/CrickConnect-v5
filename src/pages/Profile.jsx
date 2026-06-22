@@ -108,12 +108,18 @@ export default function Profile() {
         const created = await base44.entities.Profile.create(form);
         setProfile(created);
       }
-      
+
       if (form.username !== user.username || form.display_name !== user.full_name) {
-        await base44.entities.User.update(user.id, { 
-          username: form.username,
-          full_name: form.display_name 
-        });
+        const userUpdate = {};
+        if (form.username && form.username !== user.username) {
+          userUpdate.username = form.username;
+        }
+        if (form.display_name && form.display_name !== user.full_name) {
+          userUpdate.full_name = form.display_name;
+        }
+        if (Object.keys(userUpdate).length > 0) {
+          await base44.entities.User.update(user.id, userUpdate);
+        }
       }
 
       setEditing(false);
@@ -400,10 +406,10 @@ export default function Profile() {
                   variant="ghost"
                   onClick={() => {
                     setEditing(false);
-                    setForm(profile ? { 
+                    setForm(profile ? {
                       display_name: user.full_name || "",
                       username: user.username || "",
-                      ...profile 
+                      ...profile
                     } : {
                       display_name: user.full_name || "",
                       username: user.username || "",
@@ -449,13 +455,12 @@ export default function Profile() {
                   </Badge>
                 )}
                 <Badge
-                  className={`capitalize ${
-                    profile.availability_status === "available"
+                  className={`capitalize ${profile.availability_status === "available"
                       ? "bg-emerald-500/10 text-emerald-400"
                       : profile.availability_status === "busy"
-                      ? "bg-amber-500/10 text-amber-400"
-                      : "bg-primary/10 text-primary"
-                  }`}
+                        ? "bg-amber-500/10 text-amber-400"
+                        : "bg-primary/10 text-primary"
+                    }`}
                 >
                   {profile.availability_status}
                 </Badge>

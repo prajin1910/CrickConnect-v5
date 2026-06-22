@@ -16,6 +16,14 @@
       ],
       "default": "pending"
     },
+    "type": {
+      "type": "string",
+      "enum": [
+        "request",
+        "invite"
+      ],
+      "default": "request"
+    },
     "message": {
       "type": "string",
       "maxLength": 300
