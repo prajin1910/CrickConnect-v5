@@ -183,12 +183,6 @@ export default function Login() {
             </Button>
           </form>
 
-          <div className="mt-6 p-4 rounded-xl bg-muted/30 border border-border/30 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground/70 mb-1">Demo credentials</p>
-            <p>Email: <span className="font-mono text-primary">admin@cricket.com</span></p>
-            <p>Password: <span className="font-mono text-primary">prajin@cricket</span></p>
-          </div>
-
           <p className="mt-8 text-center text-sm text-muted-foreground">
             Don't have an account?{" "}
             <Link to="/register" className="text-primary font-semibold hover:underline">

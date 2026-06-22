@@ -23,6 +23,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+const cap = (s) => s.replace(/(^|[\s-])(\w)/g, (_, sep, c) => sep + c.toUpperCase());
+
 const ROLE_OPTIONS = ["batsman", "bowler", "all-rounder", "wicketkeeper"];
 const BATTING_OPTIONS = ["right hand", "left hand"];
 const BOWLING_OPTIONS = ["fast", "medium", "spin", "off spin", "leg spin"];
@@ -352,7 +354,7 @@ export default function Discover() {
                   <SelectItem value="all">Any Role</SelectItem>
                   {ROLE_OPTIONS.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {r}
+                      {cap(r)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -378,7 +380,7 @@ export default function Discover() {
                   <SelectItem value="all">Any Style</SelectItem>
                   {BATTING_OPTIONS.map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {cap(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -404,7 +406,7 @@ export default function Discover() {
                   <SelectItem value="all">Any Style</SelectItem>
                   {BOWLING_OPTIONS.map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {cap(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -430,7 +432,7 @@ export default function Discover() {
                   <SelectItem value="all">Any Level</SelectItem>
                   {SKILL_OPTIONS.map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {cap(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -456,7 +458,7 @@ export default function Discover() {
                   <SelectItem value="all">Any Status</SelectItem>
                   {AVAILABILITY_OPTIONS.map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {cap(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>

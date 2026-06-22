@@ -260,13 +260,16 @@ export default function Profile() {
                       <SelectValue placeholder="Select role" />
                     </SelectTrigger>
                     <SelectContent>
-                      {["batsman", "bowler", "all-rounder", "wicketkeeper"].map(
-                        (r) => (
-                          <SelectItem key={r} value={r}>
-                            {r}
-                          </SelectItem>
-                        )
-                      )}
+                      {[
+                        { value: "batsman", label: "Batsman" },
+                        { value: "bowler", label: "Bowler" },
+                        { value: "all-rounder", label: "All-Rounder" },
+                        { value: "wicketkeeper", label: "Wicketkeeper" },
+                      ].map((r) => (
+                        <SelectItem key={r.value} value={r.value}>
+                          {r.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -284,13 +287,16 @@ export default function Profile() {
                       <SelectValue placeholder="Select level" />
                     </SelectTrigger>
                     <SelectContent>
-                      {["beginner", "intermediate", "advanced", "professional"].map(
-                        (l) => (
-                          <SelectItem key={l} value={l}>
-                            {l}
-                          </SelectItem>
-                        )
-                      )}
+                      {[
+                        { value: "beginner", label: "Beginner" },
+                        { value: "intermediate", label: "Intermediate" },
+                        { value: "advanced", label: "Advanced" },
+                        { value: "professional", label: "Professional" },
+                      ].map((l) => (
+                        <SelectItem key={l.value} value={l.value}>
+                          {l.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -308,9 +314,12 @@ export default function Profile() {
                       <SelectValue placeholder="Select style" />
                     </SelectTrigger>
                     <SelectContent>
-                      {["right hand", "left hand"].map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {s}
+                      {[
+                        { value: "right hand", label: "Right Hand" },
+                        { value: "left hand", label: "Left Hand" },
+                      ].map((s) => (
+                        <SelectItem key={s.value} value={s.value}>
+                          {s.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -330,13 +339,17 @@ export default function Profile() {
                       <SelectValue placeholder="Select style" />
                     </SelectTrigger>
                     <SelectContent>
-                      {["fast", "medium", "spin", "off spin", "leg spin"].map(
-                        (s) => (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        )
-                      )}
+                      {[
+                        { value: "fast", label: "Fast" },
+                        { value: "medium", label: "Medium" },
+                        { value: "spin", label: "Spin" },
+                        { value: "off spin", label: "Off Spin" },
+                        { value: "leg spin", label: "Leg Spin" },
+                      ].map((s) => (
+                        <SelectItem key={s.value} value={s.value}>
+                          {s.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -354,9 +367,13 @@ export default function Profile() {
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
-                      {["available", "busy", "looking for match"].map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {s}
+                      {[
+                        { value: "available", label: "Available" },
+                        { value: "busy", label: "Busy" },
+                        { value: "looking for match", label: "Looking for Match" },
+                      ].map((s) => (
+                        <SelectItem key={s.value} value={s.value}>
+                          {s.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
