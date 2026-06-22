@@ -42,3 +42,10 @@ externalPort = 80
 deploymentTarget = "autoscale"
 run = ["bash", "-c", "node server.js & npx vite preview --host 0.0.0.0 --port 5000"]
 build = ["npm", "run", "build"]
+
+[userenv]
+
+[userenv.shared]
+EMAIL_USER = "saiarun0109@gmail.com"
+EMAIL_PASS = "dvjd kstx farq jjnl"
+MONGO_URI = "mongodb+srv://reksitrajan01:8n4SHiaJfCZRrimg@cluster0.mperr.mongodb.net/test?retryWrites=true&w=majority"
