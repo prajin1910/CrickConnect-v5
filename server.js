@@ -577,6 +577,18 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', db: db ? 'connected' : 'disconnected', timestamp: new Date().toISOString() });
 });
 
+// ── Production static file serving ────────────────────────────
+// In production the React app is pre-built into ./dist by `npm run build`.
+// Express serves those files and falls back to index.html for all
+// non-API routes so that React Router handles client-side navigation.
+const distPath = path.join(__dirname, 'dist');
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+}
+
 app.listen(PORT, () => {
   console.log(`🚀 CrickConnect API running on port ${PORT}`);
 });
