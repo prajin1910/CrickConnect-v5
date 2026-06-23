@@ -22,6 +22,7 @@ import NeedPlayers from "@/pages/NeedPlayers";
 import Leaderboards from "@/pages/Leaderboards";
 import LiveScoring from "@/pages/LiveScoring";
 import AdminPortal from "@/pages/AdminPortal";
+import PlayerProfile from "@/pages/PlayerProfile";
 
 const LoadingScreen = () => (
   <div className="fixed inset-0 flex items-center justify-center bg-background">
@@ -114,6 +115,7 @@ const AuthenticatedApp = () => {
         <Route path="/matches/:matchId/score" element={<LiveScoring />} />
         <Route path="/need-players" element={<NeedPlayers />} />
         <Route path="/leaderboards" element={<Leaderboards />} />
+        <Route path="/players/:userId" element={<PlayerProfile />} />
         <Route path="/admin" element={<RequireAdmin><AdminPortal /></RequireAdmin>} />
       </Route>
 

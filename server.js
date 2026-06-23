@@ -577,6 +577,240 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', db: db ? 'connected' : 'disconnected', timestamp: new Date().toISOString() });
 });
 
+// ── POST-MATCH STATS CALCULATION ───────────────────────────────
+app.post('/api/matches/:matchId/calculate-stats', requireAuth, async (req, res) => {
+  const { matchId } = req.params;
+  try {
+    const match = await db.collection('Match').findOne({ $or: [{ _id: new ObjectId(matchId) }, { id: matchId }] });
+    if (!match) return res.status(404).json({ message: 'Match not found' });
+
+    const innings = await db.collection('Innings').find({ match_id: matchId }).toArray();
+    if (innings.length === 0) return res.json({ message: 'No innings found' });
+
+    const inningsIds = innings.map(i => i.id || i._id.toString());
+    const ballEvents = await db.collection('BallEvent').find({ innings_id: { $in: inningsIds } }).toArray();
+
+    // Helper: compute batting stats from events for a specific innings
+    const computeBatting = (events) => {
+      const stats = {};
+      events.forEach(b => {
+        const bid = b.batsman_id;
+        if (!bid) return;
+        if (!stats[bid]) stats[bid] = { runs: 0, balls: 0, fours: 0, sixes: 0, dismissed: false, wicketType: null };
+        const s = stats[bid];
+        if (!['wide', 'bye', 'leg_bye'].includes(b.event_type)) s.runs += (b.runs || 0);
+        if (!['wide', 'no_ball'].includes(b.event_type)) s.balls++;
+        if (!['wide', 'no_ball', 'bye', 'leg_bye', 'wicket'].includes(b.event_type)) {
+          if (b.runs === 4) s.fours++;
+          if (b.runs === 6) s.sixes++;
+        }
+        if (b.event_type === 'wicket' && b.dismissed_batsman_id === bid) {
+          s.dismissed = true;
+          s.wicketType = b.wicket_type || 'out';
+        }
+      });
+      return stats;
+    };
+
+    // Helper: compute bowling stats
+    const computeBowling = (events) => {
+      const stats = {};
+      const oversByBowler = {};
+      events.forEach(b => {
+        const bid = b.bowler_id;
+        if (!bid) return;
+        if (!stats[bid]) { stats[bid] = { balls: 0, runs: 0, wickets: 0, maidens: 0 }; oversByBowler[bid] = {}; }
+        const s = stats[bid];
+        if (!['bye', 'leg_bye'].includes(b.event_type)) s.runs += (b.runs || 0);
+        if (!['wide', 'no_ball'].includes(b.event_type)) {
+          s.balls++;
+          const ovKey = b.over_number;
+          if (!oversByBowler[bid][ovKey]) oversByBowler[bid][ovKey] = { runs: 0, wickets: 0 };
+          if (!['bye', 'leg_bye'].includes(b.event_type)) oversByBowler[bid][ovKey].runs += (b.runs || 0);
+        }
+        if (b.event_type === 'wicket' && !['run_out', 'handled_ball', 'obstructing_field'].includes(b.wicket_type)) s.wickets++;
+      });
+      // Count maiden overs
+      Object.keys(oversByBowler).forEach(bid => {
+        const overs = oversByBowler[bid];
+        Object.values(overs).forEach(ov => { if (ov.runs === 0) stats[bid].maidens++; });
+      });
+      return stats;
+    };
+
+    // Clear existing stats for this match
+    await Promise.all([
+      db.collection('BattingStats').deleteMany({ match_id: matchId }),
+      db.collection('BowlingStats').deleteMany({ match_id: matchId }),
+    ]);
+
+    const allPlayerIds = new Set();
+    const playerMatchStats = {};
+
+    for (const inn of innings) {
+      const innId = inn.id || inn._id.toString();
+      const events = ballEvents.filter(b => b.innings_id === innId);
+
+      const batStats = computeBatting(events);
+      const bowlStats = computeBowling(events);
+
+      // Determine team members
+      const membersA = await db.collection('TeamMember').find({ team_id: match.team_a_id }).toArray();
+      const membersB = await db.collection('TeamMember').find({ team_id: match.team_b_id }).toArray();
+      const battingTeamIds = inn.batting_team_id === match.team_a_id
+        ? membersA.map(m => m.user_id) : membersB.map(m => m.user_id);
+      const bowlingTeamIds = inn.bowling_team_id === match.team_a_id
+        ? membersA.map(m => m.user_id) : membersB.map(m => m.user_id);
+
+      // Persist BattingStats
+      for (const [uid, s] of Object.entries(batStats)) {
+        allPlayerIds.add(uid);
+        if (!playerMatchStats[uid]) playerMatchStats[uid] = { batted: false, bowled: false, batRuns: 0, batBalls: 0, batFours: 0, batSixes: 0, notOut: false, wickets: 0, runsConceded: 0, ballsBowled: 0, maidens: 0, team_id: battingTeamIds.includes(uid) ? inn.batting_team_id : inn.bowling_team_id };
+        playerMatchStats[uid].batted = true;
+        playerMatchStats[uid].batRuns = s.runs;
+        playerMatchStats[uid].batBalls = s.balls;
+        playerMatchStats[uid].batFours = s.fours;
+        playerMatchStats[uid].batSixes = s.sixes;
+        playerMatchStats[uid].notOut = !s.dismissed;
+
+        const _id = new ObjectId();
+        await db.collection('BattingStats').insertOne({
+          _id, id: _id.toString(),
+          match_id: matchId, innings_id: innId, user_id: uid,
+          runs: s.runs, balls_faced: s.balls, fours: s.fours, sixes: s.sixes,
+          dismissal_type: s.wicketType, is_not_out: !s.dismissed,
+          created_date: new Date().toISOString(),
+        });
+      }
+
+      // Persist BowlingStats
+      for (const [uid, s] of Object.entries(bowlStats)) {
+        allPlayerIds.add(uid);
+        const overs = Math.floor(s.balls / 6);
+        const rem = s.balls % 6;
+        if (!playerMatchStats[uid]) playerMatchStats[uid] = { batted: false, bowled: false, batRuns: 0, batBalls: 0, batFours: 0, batSixes: 0, notOut: false, wickets: 0, runsConceded: 0, ballsBowled: 0, maidens: 0, team_id: bowlingTeamIds.includes(uid) ? inn.bowling_team_id : inn.batting_team_id };
+        playerMatchStats[uid].bowled = true;
+        playerMatchStats[uid].wickets += s.wickets;
+        playerMatchStats[uid].runsConceded += s.runs;
+        playerMatchStats[uid].ballsBowled += s.balls;
+        playerMatchStats[uid].maidens += s.maidens;
+
+        const _id = new ObjectId();
+        await db.collection('BowlingStats').insertOne({
+          _id, id: _id.toString(),
+          match_id: matchId, innings_id: innId, user_id: uid,
+          overs_bowled: `${overs}.${rem}`, balls_bowled: s.balls,
+          runs_conceded: s.runs, wickets: s.wickets, maidens: s.maidens,
+          created_date: new Date().toISOString(),
+        });
+      }
+    }
+
+    // Determine winner
+    let winnerTeamId = match.winner_team_id || null;
+    let resultDesc = match.result_description || '';
+    if (innings.length === 2) {
+      const inn1 = innings.find(i => i.innings_number === 1);
+      const inn2 = innings.find(i => i.innings_number === 2);
+      if (inn1 && inn2 && !winnerTeamId) {
+        if (inn2.total_runs > inn1.total_runs) {
+          winnerTeamId = inn2.batting_team_id;
+          const wktsLeft = 10 - (inn2.total_wickets || 0);
+          resultDesc = `${winnerTeamId} won by ${wktsLeft} wicket${wktsLeft !== 1 ? 's' : ''}`;
+        } else if (inn1.total_runs > inn2.total_runs) {
+          winnerTeamId = inn1.batting_team_id;
+          const runsDiff = inn1.total_runs - inn2.total_runs;
+          resultDesc = `${winnerTeamId} won by ${runsDiff} run${runsDiff !== 1 ? 's' : ''}`;
+        } else {
+          resultDesc = 'Match tied';
+        }
+      }
+    }
+
+    // Update PlayerCareerStats for all players
+    const allTeamMembers = await Promise.all([
+      db.collection('TeamMember').find({ team_id: match.team_a_id }).toArray(),
+      db.collection('TeamMember').find({ team_id: match.team_b_id }).toArray(),
+    ]);
+    const teamAIds = new Set(allTeamMembers[0].map(m => m.user_id));
+    const teamBIds = new Set(allTeamMembers[1].map(m => m.user_id));
+
+    for (const uid of allPlayerIds) {
+      const pms = playerMatchStats[uid] || {};
+      const isWinner = winnerTeamId && (
+        (teamAIds.has(uid) && match.team_a_id === winnerTeamId) ||
+        (teamBIds.has(uid) && match.team_b_id === winnerTeamId)
+      );
+
+      const existing = await db.collection('PlayerCareerStats').findOne({ user_id: uid });
+      if (existing) {
+        const newMatches = (existing.matches_played || 0) + 1;
+        const newInnings = (existing.innings_batted || 0) + (pms.batted ? 1 : 0);
+        const newRuns = (existing.total_runs || 0) + (pms.batRuns || 0);
+        const newBalls = (existing.total_balls_faced || 0) + (pms.batBalls || 0);
+        const newFours = (existing.total_fours || 0) + (pms.batFours || 0);
+        const newSixes = (existing.total_sixes || 0) + (pms.batSixes || 0);
+        const newNotOuts = (existing.not_outs || 0) + (pms.notOut ? 1 : 0);
+        const newWickets = (existing.total_wickets || 0) + (pms.wickets || 0);
+        const newRunsConceded = (existing.total_runs_conceded || 0) + (pms.runsConceded || 0);
+        const newBallsBowled = (existing.total_balls_bowled || 0) + (pms.ballsBowled || 0);
+        const newMaidens = (existing.total_maidens || 0) + (pms.maidens || 0);
+        const newWins = (existing.matches_won || 0) + (isWinner ? 1 : 0);
+        const newLosses = (existing.matches_lost || 0) + (!isWinner && winnerTeamId ? 1 : 0);
+        const dismissals = newInnings - newNotOuts;
+        const batAvg = dismissals > 0 ? parseFloat((newRuns / dismissals).toFixed(2)) : newRuns;
+        const batSR = newBalls > 0 ? parseFloat(((newRuns / newBalls) * 100).toFixed(2)) : 0;
+        const overs = newBallsBowled / 6;
+        const bowlEco = overs > 0 ? parseFloat((newRunsConceded / overs).toFixed(2)) : 0;
+        const bowlAvg = newWickets > 0 ? parseFloat((newRunsConceded / newWickets).toFixed(2)) : 0;
+        const newHighest = Math.max(existing.highest_score || 0, pms.batRuns || 0);
+
+        await db.collection('PlayerCareerStats').updateOne(
+          { user_id: uid },
+          { $set: {
+            matches_played: newMatches, innings_batted: newInnings,
+            total_runs: newRuns, total_balls_faced: newBalls, total_fours: newFours, total_sixes: newSixes,
+            highest_score: newHighest, not_outs: newNotOuts, batting_average: batAvg, batting_strike_rate: batSR,
+            total_balls_bowled: newBallsBowled, total_maidens: newMaidens, total_wickets: newWickets,
+            total_runs_conceded: newRunsConceded, bowling_economy: bowlEco, bowling_average: bowlAvg,
+            matches_won: newWins, matches_lost: newLosses,
+            win_percentage: newMatches > 0 ? parseFloat(((newWins / newMatches) * 100).toFixed(1)) : 0,
+            updated_date: new Date().toISOString(),
+          }}
+        );
+      } else {
+        const _id = new ObjectId();
+        const dismissals = (pms.batted ? 1 : 0) - (pms.notOut ? 1 : 0);
+        const batAvg = dismissals > 0 ? parseFloat(((pms.batRuns || 0) / dismissals).toFixed(2)) : (pms.batRuns || 0);
+        const batSR = (pms.batBalls || 0) > 0 ? parseFloat((((pms.batRuns || 0) / (pms.batBalls || 0)) * 100).toFixed(2)) : 0;
+        const overs = (pms.ballsBowled || 0) / 6;
+        const bowlEco = overs > 0 ? parseFloat(((pms.runsConceded || 0) / overs).toFixed(2)) : 0;
+        const bowlAvg = (pms.wickets || 0) > 0 ? parseFloat(((pms.runsConceded || 0) / (pms.wickets || 0)).toFixed(2)) : 0;
+
+        await db.collection('PlayerCareerStats').insertOne({
+          _id, id: _id.toString(), user_id: uid,
+          matches_played: 1, innings_batted: pms.batted ? 1 : 0,
+          total_runs: pms.batRuns || 0, total_balls_faced: pms.batBalls || 0,
+          total_fours: pms.batFours || 0, total_sixes: pms.batSixes || 0,
+          highest_score: pms.batRuns || 0, not_outs: pms.notOut ? 1 : 0,
+          batting_average: batAvg, batting_strike_rate: batSR,
+          total_balls_bowled: pms.ballsBowled || 0, total_maidens: pms.maidens || 0,
+          total_wickets: pms.wickets || 0, total_runs_conceded: pms.runsConceded || 0,
+          bowling_economy: bowlEco, bowling_average: bowlAvg,
+          matches_won: isWinner ? 1 : 0, matches_lost: !isWinner && winnerTeamId ? 1 : 0,
+          win_percentage: isWinner ? 100 : 0,
+          created_date: new Date().toISOString(), updated_date: new Date().toISOString(),
+        });
+      }
+    }
+
+    res.json({ message: 'Stats calculated successfully', players: allPlayerIds.size, innings: innings.length });
+  } catch (error) {
+    console.error('Stats calculation error:', error);
+    res.status(500).json({ message: 'Failed to calculate stats', error: error.message });
+  }
+});
+
 // ── Production static file serving ────────────────────────────
 // In production the React app is pre-built into ./dist by `npm run build`.
 // Express serves those files and falls back to index.html for all
