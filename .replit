@@ -1,7 +1,7 @@
-modules = ["nodejs-20"]
+modules = ["nodejs-20", "web", "bash"]
 [agent]
 expertMode = true
-stack = "BEST_EFFORT_FALLBACK"
+stack = "GAMESTACK_JS"
 
 [nix]
 channel = "stable-25_05"
@@ -40,12 +40,11 @@ externalPort = 80
 
 [deployment]
 deploymentTarget = "autoscale"
-run = ["node", "server.js"]
+run = ["node", "./dist/index.cjs"]
 build = ["npm", "run", "build"]
 
 [userenv]
 
 [userenv.shared]
 EMAIL_USER = "saiarun0109@gmail.com"
-EMAIL_PASS = "dvjd kstx farq jjnl"
-MONGO_URI = "mongodb+srv://reksitrajan01:8n4SHiaJfCZRrimg@cluster0.mperr.mongodb.net/test?retryWrites=true&w=majority"
+JWT_SECRET = "crickconnect_secure_jwt_secret_key_2024_replit"
